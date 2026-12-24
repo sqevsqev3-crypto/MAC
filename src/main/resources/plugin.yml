@@ -3,47 +3,35 @@ version: '2.0.0'
 main: com.example.stockshop.StockShopPlugin
 api-version: '26.3'
 description: 'StockShop v2 for Paper 26.3'
-authors:
-
-ExampleAuthor
-softdepend:
-
-Vault
-
-VaultUnlocked
-
-Essentials
+authors: [ExampleAuthor]
+softdepend: [Vault, VaultUnlocked, Essentials]
 
 commands:
-shop:
-description: '상점 메인 허브 열기'
-usage: '/상점'
-aliases:
-- '상점'
-permission: stockshop.use
-market:
-description: '시장 요약 보기'
-usage: '/시세'
-aliases:
-- '시세'
-permission: stockshop.use
-shopedit:
-description: 'OP 상점 편집기'
-usage: '/상점편집'
-aliases:
-- '상점편집'
-permission: stockshop.admin
-shopnpc:
-description: 'OP 상점 NPC 관리'
-usage: '/상점npc <소환|제거>'
-aliases:
-- '상점npc'
-permission: stockshop.admin
+  shop:
+    description: '상점 메인 허브 열기'
+    usage: '/상점'
+    aliases: ['상점']
+    permission: stockshop.use
+  market:
+    description: '시장 요약 보기'
+    usage: '/시세'
+    aliases: ['시세']
+    permission: stockshop.use
+  shopedit:
+    description: 'OP 상점 편집기'
+    usage: '/상점편집'
+    aliases: ['상점편집']
+    permission: stockshop.admin
+  shopnpc:
+    description: 'OP 상점 NPC 관리'
+    usage: '/상점npc <소환|제거>'
+    aliases: ['상점npc']
+    permission: stockshop.admin
 
 permissions:
-stockshop.use:
-description: '상점 및 시세 조회'
-default: true
-stockshop.admin:
-description: 'OP 관리 권한'
-default: op
+  stockshop.use:
+    description: '상점 및 시세 조회'
+    default: true
+  stockshop.admin:
+    description: 'OP 관리 권한'
+    default: op
