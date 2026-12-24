@@ -1,0 +1,45 @@
+name: StockShop
+version: '${version}'
+main: com.example.stockshop.StockShopPlugin
+api-version: '26.3'
+description: 'NPC 기반 주식형 5대 카테고리 상점, 한·미 테마주 5+5, 테마 연동 뉴스 및 OP 인게임 편집기 (Paper 26.3)'
+authors:
+
+ExampleAuthor
+softdepend:
+
+Vault
+
+VaultUnlocked
+
+Essentials
+
+commands:
+shop:
+description: '상점 메인 허브 GUI를 엽니다. (기본: NPC 우클릭 전용)'
+usage: '/상점'
+aliases: ['상점']
+permission: stockshop.use
+market:
+description: '현재 마크 시간, 다음 06:00 변동 카운트다운, 오늘의 속보, 급등/급락 TOP 3를 확인합니다.'
+usage: '/시세'
+aliases: ['시세']
+permission: stockshop.use
+shopedit:
+description: 'OP 전용 인게임 상점·주식 전체 편집기 GUI를 엽니다.'
+usage: '/상점편집'
+aliases: ['상점편집']
+permission: stockshop.admin
+shopnpc:
+description: 'OP 전용 상점 주인 NPC를 소환하거나 제거합니다.'
+usage: '/상점npc <소환|제거>'
+aliases: ['상점npc']
+permission: stockshop.admin
+
+permissions:
+stockshop.use:
+description: '상점 및 시세 조회 기본 권한'
+default: true
+stockshop.admin:
+description: '상점 주인 NPC 관리 및 인게임 가격 편집 권한'
+default: op
