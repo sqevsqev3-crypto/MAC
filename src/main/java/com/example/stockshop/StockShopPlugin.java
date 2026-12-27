@@ -20,6 +20,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.logging.Level;
+import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -72,6 +73,7 @@ import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.RegisteredServiceProvider;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.profile.PlayerTextures;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Vector;
 
@@ -1253,7 +1255,11 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
         if (npcSkinName != null && !npcSkinName.isBlank()) {
             return ResolvableProfile.resolvableProfile().name(npcSkinName).build();
         }
-        return null;
+        return ResolvableProfile.resolvableProfile()
+                .skinPatch(patch -> patch
+                        .body(Key.key("customforge", "entity/merchant_npc"))
+                        .model(PlayerTextures.SkinModel.CLASSIC))
+                .build();
     }
 
     private void spawnShopNpc(Player player) {
@@ -1280,9 +1286,6 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
 
             EntityEquipment eq = m.getEquipment();
             if (eq != null) {
-                eq.setChestplate(dyedLeather(Material.LEATHER_CHESTPLATE, 168, 118, 42));
-                eq.setLeggings(dyedLeather(Material.LEATHER_LEGGINGS, 36, 46, 72));
-                eq.setBoots(dyedLeather(Material.LEATHER_BOOTS, 78, 52, 34));
                 eq.setItemInMainHand(new ItemStack(Material.EMERALD));
                 eq.setItemInOffHand(new ItemStack(Material.WRITABLE_BOOK));
             }
