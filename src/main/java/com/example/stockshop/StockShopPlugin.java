@@ -1420,7 +1420,7 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
 
     private void openMainHub(Player player) {
         ShopGuiHolder holder = new ShopGuiHolder(GuiType.MAIN_HUB, null, null, 0);
-        Inventory inv = Bukkit.createInventory(holder, 54, plainBold("✦ StockShop 거래소 허브 ✦", NamedTextColor.GOLD));
+        Inventory inv = Bukkit.createInventory(holder, 36, plainBold("거래소 허브", NamedTextColor.GOLD));
         holder.setInventory(inv);
         renderGui(holder, player);
         player.openInventory(inv);
@@ -1495,136 +1495,79 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
     private void renderMainHub(ShopGuiHolder holder, Player player) {
         Inventory inv = holder.getInventory();
         inv.clear();
-        fillBackground(inv, Material.GRAY_STAINED_GLASS_PANE);
         fillRow(inv, 0, Material.BLACK_STAINED_GLASS_PANE);
         fillRow(inv, 3, Material.BLACK_STAINED_GLASS_PANE);
-        fillRow(inv, 5, Material.BLACK_STAINED_GLASS_PANE);
 
-        // 상단 골드 액자 + 오늘의 시장 속보 & 거래 상태 배너
-        ItemStack goldPane = simpleIcon(Material.YELLOW_STAINED_GLASS_PANE, Component.text(" "), List.of());
-        ItemStack cyanPane = simpleIcon(Material.CYAN_STAINED_GLASS_PANE, Component.text(" "), List.of());
-        inv.setItem(0, goldPane);
-        inv.setItem(8, goldPane);
-        inv.setItem(3, goldPane);
-        inv.setItem(5, goldPane);
+        // 상단 바: 오늘의 시장 속보
         inv.setItem(4, buildNewsIcon());
 
-        // 좌측 실물 상점 5대 카테고리 (10, 11, 12, 19, 20) + 좌우 프레임
-        inv.setItem(9, cyanPane);
-        inv.setItem(18, cyanPane);
+        // 2행 (여백 기반 미니멀 레이아웃): 농사 · 축산 · 광물 | 주식 거래소 · 특별 진열
         inv.setItem(10, buildCategoryButton(ShopCategory.FARM));
         inv.setItem(11, buildCategoryButton(ShopCategory.LIVESTOCK));
         inv.setItem(12, buildCategoryButton(ShopCategory.MINERAL));
-        inv.setItem(19, buildCategoryButton(ShopCategory.LOOT));
-        inv.setItem(20, buildCategoryButton(ShopCategory.BLOCK));
-        inv.setItem(21, simpleIcon(
-                Material.SPYGLASS,
-                plainBold("생활 경제 가이드", NamedTextColor.AQUA),
-                List.of(
-                        plain("━━━━━━━━━━━━━━", NamedTextColor.DARK_GRAY),
-                        plain("• 농사: ", NamedTextColor.GREEN).append(plain("저점 보장 · 안정 수익형", NamedTextColor.WHITE)),
-                        plain("• 축산: ", NamedTextColor.YELLOW).append(plain("목장 교환소 시너지 부업형", NamedTextColor.WHITE)),
-                        plain("• 광물/사냥: ", NamedTextColor.AQUA).append(plain("균형 성장 · 탐험 보상형", NamedTextColor.WHITE)),
-                        plain("• 낚시: ", NamedTextColor.LIGHT_PURPLE).append(plain("저점 낮음 · 대물 한 방 로또형", NamedTextColor.WHITE)),
-                        plain("• 주식: ", NamedTextColor.GOLD).append(plain("뉴스/장마감 전략 투자형", NamedTextColor.WHITE))
-                )
-        ));
 
-        // 중앙 세로 디바이더 (실물 상점 ↔ 증시·특가 구역)
-        inv.setItem(13, goldPane);
-        inv.setItem(22, goldPane);
-        inv.setItem(17, goldPane);
-        inv.setItem(26, goldPane);
-
-        // 우측 증시 & 스포트라이트 구역
-        inv.setItem(14, buildTopMoversIcon(true));
         if (stocksEnabled) {
             String lockReason = getStockBuyLockReason();
             List<Component> stkLore = new ArrayList<>();
-            stkLore.add(plain("━━━━━━━━━━━━━━", NamedTextColor.DARK_GRAY));
-            stkLore.add(plain("한국 대장주 5종 + 미국 대장주 5종", NamedTextColor.WHITE));
-            stkLore.add(plain("28종 글로벌 뉴스와 실시간 연동됩니다!", NamedTextColor.AQUA));
-            stkLore.add(Component.empty());
+            stkLore.add(plain("한국 5종 · 미국 5종 대장주 거래", NamedTextColor.GRAY));
             stkLore.add(plain("장 상태: ", NamedTextColor.GRAY).append(
                     lockReason == null
-                            ? plainBold("● 정규장 거래 가능", NamedTextColor.GREEN)
-                            : plainBold("● 매수 제한 (매도 가능)", NamedTextColor.RED)
+                            ? plainBold("정규장 거래 중", NamedTextColor.GREEN)
+                            : plainBold("매수 제한 (매도 가능)", NamedTextColor.RED)
             ));
-            stkLore.add(plain("보유 평가액: ", NamedTextColor.GRAY)
+            stkLore.add(plain("내 평가액: ", NamedTextColor.GRAY)
                     .append(plain(formatMoney(calculatePortfolioValue(player.getUniqueId())), NamedTextColor.YELLOW)));
             stkLore.add(Component.empty());
-            stkLore.add(plain("▶ 클릭하여 주식 거래소 입장", NamedTextColor.GREEN));
-            ItemStack stkBtn = simpleIcon(Material.NETHER_STAR, plainBold("★ 한·미 테마 주식 거래소 ★", NamedTextColor.GOLD), stkLore);
-            applyGlint(stkBtn);
-            inv.setItem(15, stkBtn);
+            stkLore.add(plain("▶ 클릭하여 입장", NamedTextColor.GREEN));
+            inv.setItem(14, uiButton(Material.NETHER_STAR, "ui_stock_exchange",
+                    plainBold("한·미 주식 거래소", NamedTextColor.GOLD), stkLore));
         }
-        inv.setItem(16, buildTopMoversIcon(false));
 
-        ItemStack amberGlow = simpleIcon(Material.ORANGE_STAINED_GLASS_PANE, Component.text(" "), List.of());
-        inv.setItem(23, amberGlow);
-        inv.setItem(25, amberGlow);
         ShopItem elytra = shopItems.get("elytra");
         if (elytra != null) {
-            inv.setItem(24, buildElytraSpotlightIcon(elytra));
+            inv.setItem(16, buildElytraSpotlightIcon(elytra));
         } else {
-            inv.setItem(24, buildCategoryButton(ShopCategory.SPECIAL));
+            inv.setItem(16, buildCategoryButton(ShopCategory.SPECIAL));
         }
 
-        // 5행: 내 지갑 · 포트폴리오 · 시장 시계
-        inv.setItem(38, buildWalletIcon(player, "좌클릭: 구매 | 우클릭: 판매"));
-        inv.setItem(40, buildPortfolioIcon(player));
-        inv.setItem(42, buildClockIcon());
+        // 3행: 사냥 · 건축 | 내 지갑 · 내 포트폴리오
+        inv.setItem(19, buildCategoryButton(ShopCategory.LOOT));
+        inv.setItem(20, buildCategoryButton(ShopCategory.BLOCK));
+        inv.setItem(23, buildWalletIcon(player, "좌: 구매 · 우: 판매"));
+        inv.setItem(25, buildPortfolioIcon(player));
 
-        // 6행: 닫기
-        inv.setItem(45, goldPane);
-        inv.setItem(53, goldPane);
-        inv.setItem(49, simpleIcon(Material.BARRIER, plainBold("상점 닫기", NamedTextColor.RED), List.of()));
+        // 하단 바: 닫기
+        inv.setItem(31, uiButton(Material.BARRIER, "ui_close", plainBold("닫기", NamedTextColor.RED), List.of()));
     }
 
     private void renderCategoryGui(ShopGuiHolder holder, Player player) {
         Inventory inv = holder.getInventory();
         inv.clear();
-        fillBackground(inv, Material.BLACK_STAINED_GLASS_PANE);
+        fillRow(inv, 0, Material.BLACK_STAINED_GLASS_PANE);
+        fillRow(inv, 5, Material.BLACK_STAINED_GLASS_PANE);
 
-        // 상단 1행: 카테고리 즉시 전환 탭 (1~5) + 속보 미니카드 (7)
+        // 상단 1행: 카테고리 커스텀 버튼 탭 (1~5) + 속보 (7)
         for (int i = 0; i < MAIN_CATEGORIES.length; i++) {
             ShopCategory c = MAIN_CATEGORIES[i];
             boolean selected = (c == holder.category);
-            ItemStack tab = simpleIcon(
+            ItemStack tab = uiButton(
                     c.icon,
-                    plainBold((selected ? "✦ " : "") + c.label + (selected ? " (현재)" : ""),
-                            selected ? NamedTextColor.GREEN : c.color),
-                    List.of(
-                            plain(c.description, NamedTextColor.GRAY),
-                            selected ? plain("현재 보고 있는 카테고리입니다.", NamedTextColor.GREEN)
-                                    : plain("▶ 클릭하여 바로 이동", NamedTextColor.YELLOW)
-                    )
+                    categoryUiModel(c),
+                    plainBold((selected ? "▶ " : "") + c.label, selected ? NamedTextColor.GREEN : c.color),
+                    List.of(selected ? plain("현재 보고 있는 상점", NamedTextColor.GREEN)
+                            : plain("클릭하여 이동", NamedTextColor.GRAY))
             );
             if (selected) applyGlint(tab);
             inv.setItem(1 + i, tab);
         }
         inv.setItem(7, buildNewsIcon());
 
-        // 좌우 카테고리 테마 컬러 액자 테두리
-        Material accentPane = categoryAccentPane(holder.category);
-        ItemStack frame = simpleIcon(accentPane, Component.text(" "), List.of());
-        for (int r = 1; r <= 3; r++) {
-            inv.setItem(r * 9, frame);
-            inv.setItem(r * 9 + 8, frame);
-        }
-        fillRow(inv, 4, Material.GRAY_STAINED_GLASS_PANE);
-
-        // 중앙 7×3 = 21칸 깔끔한 진열대
+        // 중앙 7×3 진열대 (빈칸은 유리판 없이 깔끔한 여백!)
         List<ShopItem> list = getItemsByCategory(holder.category);
         int perPage = CATEGORY_SHOWCASE_SLOTS.length;
         int maxPage = Math.max(0, (list.size() - 1) / perPage);
         int safePage = (int) clampLong(holder.page, 0L, maxPage);
         holder.page = safePage;
-
-        ItemStack emptySlot = simpleIcon(Material.LIGHT_GRAY_STAINED_GLASS_PANE, Component.text(" "), List.of());
-        for (int s : CATEGORY_SHOWCASE_SLOTS) {
-            inv.setItem(s, emptySlot);
-        }
 
         int start = safePage * perPage;
         int end = Math.min(list.size(), start + perPage);
@@ -1632,77 +1575,42 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
             inv.setItem(CATEGORY_SHOWCASE_SLOTS[i - start], buildShopItemIcon(list.get(i), player));
         }
 
-        // 하단 6행: 네비게이션 & 일괄 판매 컨트롤 바
-        fillRow(inv, 5, Material.BLACK_STAINED_GLASS_PANE);
+        // 하단 컨트롤 바 (커스텀 RPG 버튼)
         if (safePage > 0) {
-            inv.setItem(45, simpleIcon(Material.ARROW, plainBold("◀ 이전 페이지", NamedTextColor.YELLOW), List.of()));
+            inv.setItem(45, uiButton(Material.ARROW, "ui_prev", plainBold("이전 페이지", NamedTextColor.AQUA), List.of()));
         }
-        inv.setItem(47, simpleIcon(Material.OAK_DOOR, plainBold("◀ 메인 허브로", NamedTextColor.YELLOW), List.of()));
-        inv.setItem(49, buildWalletIcon(player, "좌: 1개 / Shift+좌: 1묶음 | 우: 1개 / Shift+우: 전량"));
-        inv.setItem(50, buildClockIcon());
+        inv.setItem(47, uiButton(Material.OAK_DOOR, "ui_back", plainBold("허브로 돌아가기", NamedTextColor.YELLOW), List.of()));
+        inv.setItem(49, buildWalletIcon(player, "좌: 1개(Shift 묶음) · 우: 1개(Shift 전량)"));
         inv.setItem(51, buildCategorySellAllIcon(holder.category, player));
         if (safePage < maxPage) {
-            inv.setItem(53, simpleIcon(Material.ARROW, plainBold("다음 페이지 ▶", NamedTextColor.YELLOW), List.of()));
+            inv.setItem(53, uiButton(Material.ARROW, "ui_next", plainBold("다음 페이지", NamedTextColor.AQUA), List.of()));
         }
     }
 
     private void renderStockGui(ShopGuiHolder holder, Player player) {
         Inventory inv = holder.getInventory();
         inv.clear();
-        fillBackground(inv, Material.GRAY_STAINED_GLASS_PANE);
         fillRow(inv, 0, Material.BLACK_STAINED_GLASS_PANE);
-        fillRow(inv, 2, Material.BLACK_STAINED_GLASS_PANE);
         fillRow(inv, 5, Material.BLACK_STAINED_GLASS_PANE);
 
-        ItemStack goldPane = simpleIcon(Material.YELLOW_STAINED_GLASS_PANE, Component.text(" "), List.of());
-        inv.setItem(0, goldPane);
-        inv.setItem(8, goldPane);
-        inv.setItem(46, goldPane);
-        inv.setItem(52, goldPane);
-
-        // 상단 1행: 거래 상태 배지(2) · 오늘의 시장 속보(4) · 거래 규칙/한도(6)
+        // 상단 바: 거래 상태(2) · 오늘의 속보(4) · 내 지갑(6)
         String lockReason = getStockBuyLockReason();
         inv.setItem(2, simpleIcon(
                 lockReason == null ? Material.LIME_DYE : Material.RED_DYE,
-                plainBold(lockReason == null ? "● 정규장 거래 중 (매수/매도 가능)" : "● 신규 매수 제한 중 (매도 가능)",
+                plainBold(lockReason == null ? "● 정규장 거래 중" : "● 신규 매수 제한 (매도 가능)",
                         lockReason == null ? NamedTextColor.GREEN : NamedTextColor.RED),
                 lockReason == null
-                        ? List.of(
-                                plain("━━━━━━━━━━━━━━", NamedTextColor.DARK_GRAY),
-                                plain("현재 자유롭게 주식을 매수·매도할 수 있습니다.", NamedTextColor.WHITE),
-                                plain("※ 20:00~06:00 장 마감 및 속보 직후에는 매수 제한", NamedTextColor.DARK_GRAY)
-                        )
-                        : List.of(
-                                plain("━━━━━━━━━━━━━━", NamedTextColor.DARK_GRAY),
-                                plain(lockReason, NamedTextColor.YELLOW),
-                                plain("보유 주식 매도는 언제든 가능합니다!", NamedTextColor.AQUA)
-                        )
+                        ? List.of(plain("현재 자유롭게 매수·매도할 수 있습니다.", NamedTextColor.GRAY))
+                        : List.of(plain(lockReason, NamedTextColor.YELLOW))
         ));
         inv.setItem(4, buildNewsIcon());
-        inv.setItem(6, simpleIcon(
-                Material.WRITABLE_BOOK,
-                plainBold("거래소 규정 & 수수료", NamedTextColor.AQUA),
-                List.of(
-                        plain("━━━━━━━━━━━━━━", NamedTextColor.DARK_GRAY),
-                        plain("종목당 최대 보유: ", NamedTextColor.GRAY)
-                                .append(plain(maxSharesPerStock > 0 ? maxSharesPerStock + "주" : "무제한", NamedTextColor.YELLOW)),
-                        plain("매도 거래세: ", NamedTextColor.GRAY)
-                                .append(plain(formatFeePercent(stockSellFeeRate), NamedTextColor.GOLD)),
-                        plain("장 마감(20:00~06:00): ", NamedTextColor.GRAY)
-                                .append(plain(lockBuyAfterRumor ? "신규 매수 금지" : "자유 거래", NamedTextColor.RED)),
-                        plain("뉴스 직후 서킷브레이커: ", NamedTextColor.GRAY)
-                                .append(plain(lockBuyAfterNewsTicks > 0 ? Math.round(lockBuyAfterNewsTicks / 20.0) + "초 매수 정지" : "미사용", NamedTextColor.LIGHT_PURPLE))
-                )
-        ));
+        inv.setItem(6, buildWalletIcon(player, "좌: 1주(Shift 10주) · 우: 1주(Shift 전량)"));
 
-        // 2행: 한국 5종 (10 배너, 11~15 종목, 16 KR 지수 요약)
-        ItemStack redPane = simpleIcon(Material.RED_STAINED_GLASS_PANE, Component.text(" "), List.of());
-        inv.setItem(9, redPane);
-        inv.setItem(17, redPane);
+        // 2행: 한국 5종 (10 배너, 11~15 종목, 16 KR 지수) — 빈칸 여백 유지
         inv.setItem(10, simpleIcon(
                 Material.RED_BANNER,
-                plainBold("KR · 한국 테마 대장주", NamedTextColor.RED),
-                List.of(plain("반도체 · 모빌리티 · 방산 · 바이오 · 금융", NamedTextColor.GRAY))
+                plainBold("KR · 한국 대장주", NamedTextColor.RED),
+                List.of(plain("반도체·모빌리티·방산·바이오·금융", NamedTextColor.GRAY))
         ));
         List<StockEntry> krList = stockOrder.stream().filter(s -> s.region == StockRegion.KR).limit(5).toList();
         for (int i = 0; i < krList.size(); i++) {
@@ -1710,14 +1618,11 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
         }
         inv.setItem(16, buildRegionIndexIcon(StockRegion.KR, krList));
 
-        // 4행: 미국 5종 (28 배너, 29~33 종목, 34 US 지수 요약)
-        ItemStack bluePane = simpleIcon(Material.LIGHT_BLUE_STAINED_GLASS_PANE, Component.text(" "), List.of());
-        inv.setItem(27, bluePane);
-        inv.setItem(35, bluePane);
+        // 4행: 미국 5종 (28 배너, 29~33 종목, 34 US 지수)
         inv.setItem(28, simpleIcon(
                 Material.BLUE_BANNER,
-                plainBold("US · 미국 테마 대장주", NamedTextColor.AQUA),
-                List.of(plain("반도체 · 모빌리티 · 바이오 · 금융 · 에너지", NamedTextColor.GRAY))
+                plainBold("US · 미국 대장주", NamedTextColor.AQUA),
+                List.of(plain("반도체·모빌리티·바이오·금융·에너지", NamedTextColor.GRAY))
         ));
         List<StockEntry> usList = stockOrder.stream().filter(s -> s.region == StockRegion.US).limit(5).toList();
         for (int i = 0; i < usList.size(); i++) {
@@ -1725,15 +1630,35 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
         }
         inv.setItem(34, buildRegionIndexIcon(StockRegion.US, usList));
 
-        // 5행: 요약 바
-        inv.setItem(38, buildPortfolioIcon(player));
-        inv.setItem(40, buildWalletIcon(player, "좌: 1주 매수 / Shift+좌: 10주 | 우: 1주 매도 / Shift+우: 전량"));
-        inv.setItem(42, buildClockIcon());
+        // 5행: 내 포트폴리오 중앙 요약
+        inv.setItem(40, buildPortfolioIcon(player));
 
-        // 6행: 네비게이션
-        inv.setItem(45, simpleIcon(Material.OAK_DOOR, plainBold("◀ 메인 허브로", NamedTextColor.YELLOW), List.of()));
-        inv.setItem(49, simpleIcon(Material.BARRIER, plainBold("닫기", NamedTextColor.RED), List.of()));
-        inv.setItem(53, simpleIcon(Material.COMPASS, plainBold("시세 새로고침", NamedTextColor.AQUA), List.of()));
+        // 6행: 커스텀 네비게이션 버튼
+        inv.setItem(45, uiButton(Material.OAK_DOOR, "ui_back", plainBold("허브로 돌아가기", NamedTextColor.YELLOW), List.of()));
+        inv.setItem(49, uiButton(Material.BARRIER, "ui_close", plainBold("닫기", NamedTextColor.RED), List.of()));
+        inv.setItem(53, uiButton(Material.COMPASS, "ui_refresh", plainBold("시세 새로고침", NamedTextColor.AQUA), List.of()));
+    }
+
+    private ItemStack uiButton(Material fallback, String modelId, Component name, List<Component> lore) {
+        ItemStack stack = simpleIcon(fallback, name, lore);
+        ItemMeta meta = stack.getItemMeta();
+        if (meta != null && modelId != null && !modelId.isBlank()) {
+            meta.setItemModel(new NamespacedKey("customforge", modelId));
+            stack.setItemMeta(meta);
+        }
+        return stack;
+    }
+
+    private String categoryUiModel(ShopCategory cat) {
+        if (cat == null) return "ui_shop_special";
+        return switch (cat) {
+            case FARM -> "ui_shop_farm";
+            case LIVESTOCK -> "ui_shop_livestock";
+            case MINERAL -> "ui_shop_mineral";
+            case LOOT -> "ui_shop_loot";
+            case BLOCK -> "ui_shop_block";
+            case SPECIAL -> "ui_shop_special";
+        };
     }
 
     private Material categoryAccentPane(ShopCategory cat) {
@@ -1982,24 +1907,11 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
         double avgPct = list.isEmpty() ? 0.0
                 : list.stream().mapToDouble(ShopItem::getChangePercent).average().orElse(0.0);
         NamedTextColor avgCol = avgPct > 0.05 ? NamedTextColor.RED : (avgPct < -0.05 ? NamedTextColor.AQUA : NamedTextColor.GRAY);
-        String roleTag = switch (cat) {
-            case FARM -> "저점 보장 · 안정 수익";
-            case LIVESTOCK -> "목장 교환소 시너지";
-            case MINERAL -> "균형 성장 · 강화 자금";
-            case LOOT -> "탐험 · 사냥 보상";
-            case BLOCK -> "건축 자재 · 시세 순환";
-            case SPECIAL -> "하이엔드 특별 진열";
-        };
         List<Component> lore = List.of(
-                plain("━━━━━━━━━━━━━━", NamedTextColor.DARK_GRAY),
-                plain(cat.description, NamedTextColor.WHITE),
-                plain("특징: " + roleTag, NamedTextColor.AQUA),
-                plain("품목: " + list.size() + "종 | 평균 등락 ", NamedTextColor.GRAY)
-                        .append(plain(formatPercent(avgPct), avgCol)),
-                Component.empty(),
-                plain("▶ 클릭하여 상점 열기", NamedTextColor.YELLOW)
+                plain(list.size() + "종 · 평균 ", NamedTextColor.GRAY).append(plain(formatPercent(avgPct), avgCol)),
+                plain("▶ 클릭하여 열기", NamedTextColor.YELLOW)
         );
-        return simpleIcon(cat.icon, plainBold("✦ " + cat.label, cat.color), lore);
+        return uiButton(cat.icon, categoryUiModel(cat), plainBold(cat.label, cat.color), lore);
     }
 
     private ItemStack buildElytraSpotlightIcon(ShopItem elytra) {
@@ -2007,29 +1919,20 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
         NamedTextColor changeColor = elytra.getChangeColor();
         String arrow = pct > 0.05 ? "▲" : (pct < -0.05 ? "▼" : "━");
 
-        List<Component> lore = new ArrayList<>();
-        lore.add(plain("초 하이엔드 로망 아이템 (구매 전용)", NamedTextColor.GOLD));
-        lore.add(plain("현재 특가: ", NamedTextColor.GRAY)
-                .append(plain(formatMoney(elytra.currentBuy), NamedTextColor.YELLOW)));
-        lore.add(plain("전일 대비: ", NamedTextColor.GRAY)
-                .append(plain(arrow + " " + formatPercent(pct), changeColor)));
-        lore.add(plain("변동 범위: " + formatNumber(elytra.minBuy) + "~" + formatNumber(elytra.maxBuy) + "원", NamedTextColor.DARK_GRAY));
-        lore.add(plain("최근 흐름: " + buildSparkline(elytra.history), NamedTextColor.AQUA));
-        String badges = buildItemBadges(elytra);
-        if (!badges.isEmpty()) {
-            lore.add(plain(badges, NamedTextColor.LIGHT_PURPLE));
-        }
-        lore.add(Component.empty());
-        lore.add(plain("▶ 좌클릭: 겉날개 1개 구매", NamedTextColor.GREEN));
-        lore.add(plain("※ 겉날개는 상점에 판매할 수 없습니다.", NamedTextColor.DARK_GRAY));
-
-        return simpleIcon(Material.ELYTRA, plainBold("✨ 특별 진열 · 겉날개", NamedTextColor.GOLD), lore);
+        List<Component> lore = List.of(
+                plain("특가: ", NamedTextColor.GRAY)
+                        .append(plainBold(formatMoney(elytra.currentBuy), NamedTextColor.GOLD))
+                        .append(plain(" (" + arrow + " " + formatPercent(pct) + ")", changeColor)),
+                plain("구매 전용 · 특별 진열", NamedTextColor.DARK_GRAY),
+                Component.empty(),
+                plain("▶ 좌클릭: 겉날개 구매", NamedTextColor.GREEN)
+        );
+        return uiButton(Material.ELYTRA, "ui_shop_special", plainBold("특별 진열 · 겉날개", NamedTextColor.GOLD), lore);
     }
 
     private ItemStack buildShopItemIcon(ShopItem item, Player player) {
         double pct = item.getChangePercent();
         NamedTextColor changeColor = item.getChangeColor();
-        long diff = item.currentBuy - item.previousBuy;
         String arrow = pct > 0.05 ? "▲" : (pct < -0.05 ? "▼" : "━");
 
         List<Component> lore = new ArrayList<>();
@@ -2037,33 +1940,21 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
         if (!badges.isEmpty()) {
             lore.add(plain(badges, NamedTextColor.LIGHT_PURPLE));
         }
-        lore.add(plain("구매가: ", NamedTextColor.GRAY)
-                .append(plain(formatMoney(item.currentBuy), NamedTextColor.GOLD)));
+        lore.add(plain("구매: ", NamedTextColor.GRAY)
+                .append(plainBold(formatMoney(item.currentBuy), NamedTextColor.GOLD))
+                .append(plain("  " + arrow + " " + formatPercent(pct), changeColor)));
         if (item.buyOnly) {
-            lore.add(plain("판매가: ", NamedTextColor.GRAY)
-                    .append(plain("구매 전용 (판매 불가)", NamedTextColor.RED)));
+            lore.add(plain("판매: 구매 전용", NamedTextColor.DARK_GRAY));
         } else {
-            lore.add(plain("판매가: ", NamedTextColor.GRAY)
+            lore.add(plain("판매: ", NamedTextColor.GRAY)
                     .append(plain(formatMoney(item.currentSell), NamedTextColor.GREEN)));
-        }
-        lore.add(plain("전일 대비: ", NamedTextColor.GRAY)
-                .append(plain(arrow + " " + formatSignedMoney(diff) + " (" + formatPercent(pct) + ")", changeColor)));
-        lore.add(plain("기준가: " + formatNumber(item.baseBuy) + " / " + (item.buyOnly ? "-" : formatNumber(item.baseSell))
-                + "원  (범위 " + formatNumber(item.minBuy) + "~" + formatNumber(item.maxBuy) + ")", NamedTextColor.DARK_GRAY));
-        lore.add(plain("흐름: ", NamedTextColor.DARK_GRAY)
-                .append(plain(buildSparkline(item.history), NamedTextColor.AQUA)));
-        lore.add(plain("어제 거래: 구매 " + formatNumber(item.boughtYesterday) + " / 판매 " + formatNumber(item.soldYesterday), NamedTextColor.DARK_GRAY));
-
-        if (!item.buyOnly) {
             int owned = countPlainItems(player, item.material);
-            lore.add(plain("내 보유량(일반): " + owned + "개", NamedTextColor.GRAY));
+            if (owned > 0) {
+                lore.add(plain("내 보유: " + owned + "개", NamedTextColor.AQUA));
+            }
         }
-
         lore.add(Component.empty());
-        lore.add(plain("▶ 좌클릭: 1개 구매 / Shift+좌클릭: 1묶음 구매", NamedTextColor.YELLOW));
-        if (!item.buyOnly) {
-            lore.add(plain("▶ 우클릭: 1개 판매 / Shift+우클릭: 전량 판매", NamedTextColor.AQUA));
-        }
+        lore.add(plain("좌: 구매(Shift 묶음)" + (item.buyOnly ? "" : " · 우: 판매(Shift 전량)"), NamedTextColor.YELLOW));
 
         return simpleIcon(item.material, plainBold(item.displayName, NamedTextColor.WHITE), lore);
     }
@@ -2071,24 +1962,18 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
     private ItemStack buildStockIcon(StockEntry stock, Player player, String buyLockReason) {
         double pct = stock.getChangePercent();
         NamedTextColor changeColor = stock.getChangeColor();
-        long diff = stock.currentPrice - stock.previousPrice;
         String arrow = pct > 0.05 ? "▲" : (pct < -0.05 ? "▼" : "━");
 
         List<Component> lore = new ArrayList<>();
-        lore.add(plain("━━━━━━━━━━━━━━", NamedTextColor.DARK_GRAY));
-        lore.add(plain(stock.region.label + " · 테마: " + stock.theme.label, NamedTextColor.DARK_GRAY));
         String badges = buildStockBadges(stock);
         if (!badges.isEmpty()) {
             lore.add(plain(badges, NamedTextColor.LIGHT_PURPLE));
         }
         lore.add(plain("현재가: ", NamedTextColor.GRAY)
-                .append(plainBold(formatMoney(stock.currentPrice), NamedTextColor.GOLD)));
-        lore.add(plain("전일 대비: ", NamedTextColor.GRAY)
-                .append(plain(arrow + " " + formatSignedMoney(diff) + " (" + formatPercent(pct) + ")", changeColor)));
-        lore.add(plain("기준가: " + formatNumber(stock.basePrice) + "원 | 범위 " + formatNumber(stock.minPrice) + "~" + formatNumber(stock.maxPrice), NamedTextColor.DARK_GRAY));
-        lore.add(plain("7일 흐름: ", NamedTextColor.DARK_GRAY)
+                .append(plainBold(formatMoney(stock.currentPrice), NamedTextColor.GOLD))
+                .append(plain("  " + arrow + " " + formatPercent(pct), changeColor)));
+        lore.add(plain("7일: ", NamedTextColor.DARK_GRAY)
                 .append(plain(buildSparkline(stock.history), NamedTextColor.AQUA)));
-        lore.add(plain("어제 거래: 매수 " + stock.boughtYesterday + "주 / 매도 " + stock.soldYesterday + "주", NamedTextColor.DARK_GRAY));
 
         StockHolding holding = getHolding(player.getUniqueId(), stock.key);
         boolean hasShares = holding != null && holding.shares > 0;
@@ -2098,21 +1983,16 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
             double pnl = eval - cost;
             double pnlPct = (cost > 0.0) ? (pnl / cost) * 100.0 : 0.0;
             NamedTextColor pnlColor = pnl > 0.5 ? NamedTextColor.RED : (pnl < -0.5 ? NamedTextColor.AQUA : NamedTextColor.GRAY);
-            lore.add(Component.empty());
-            lore.add(plain("보유: " + holding.shares + (maxSharesPerStock > 0 ? "/" + maxSharesPerStock : "")
-                    + "주 (평단 " + formatMoney(holding.avgPrice) + ")", NamedTextColor.YELLOW));
-            lore.add(plain("평가손익: ", NamedTextColor.GRAY)
+            lore.add(plain("보유 " + holding.shares + "주 · ", NamedTextColor.YELLOW)
                     .append(plainBold(formatSignedMoney(Math.round(pnl)) + " (" + formatPercent(pnlPct) + ")", pnlColor)));
         }
 
         lore.add(Component.empty());
         if (buyLockReason != null) {
-            lore.add(plainBold("⛔ 현재 신규 매수 제한 구간", NamedTextColor.RED));
+            lore.add(plainBold("매수 제한 · 우: 매도(Shift 전량)", NamedTextColor.RED));
         } else {
-            lore.add(plain("▶ 좌클릭: 1주 매수 / Shift+좌클릭: 최대 10주 매수", NamedTextColor.YELLOW));
+            lore.add(plain("좌: 매수(Shift 10주) · 우: 매도(Shift 전량)", NamedTextColor.YELLOW));
         }
-        lore.add(plain("▶ 우클릭: 1주 매도 / Shift+우클릭: 전량 매도", NamedTextColor.AQUA));
-        lore.add(plain("※ 매도 시 거래세 " + formatFeePercent(stockSellFeeRate) + " 적용", NamedTextColor.DARK_GRAY));
 
         ItemStack icon = simpleIcon(stock.icon, plainBold(stock.displayName, hasShares ? NamedTextColor.GOLD : NamedTextColor.WHITE), lore);
         if (hasShares) applyGlint(icon);
@@ -2123,24 +2003,15 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
         NewsEvent news = getCurrentNews();
         List<Component> lore = new ArrayList<>();
         if (news != null) {
-            lore.add(plain(news.title, NamedTextColor.GOLD));
+            lore.add(plainBold(news.title, NamedTextColor.GOLD));
             lore.add(plain(news.headline, NamedTextColor.WHITE));
         } else {
-            lore.add(plain("평온한 장세", NamedTextColor.AQUA));
-            lore.add(plain("특별한 뉴스 없이 개별 수급대로 움직입니다.", NamedTextColor.GRAY));
+            lore.add(plain("평온한 장세 · 개별 수급 반영 중", NamedTextColor.GRAY));
         }
         if (!pendingRumorText.isEmpty()) {
-            lore.add(Component.empty());
-            lore.add(plain("[저녁 찌라시] " + pendingRumorText, NamedTextColor.LIGHT_PURPLE));
+            lore.add(plain("[찌라시] " + pendingRumorText, NamedTextColor.LIGHT_PURPLE));
         }
-        String seasonKo = formatKoreanSeason(getCurrentSeasonName());
-        if (seasonKo != null) {
-            lore.add(Component.empty());
-            lore.add(plain("현재 계절: " + seasonKo + " (계절 맞춤 뉴스 자동 연계 중)", NamedTextColor.GREEN));
-        }
-        lore.add(Component.empty());
-        lore.add(plain("매일 마크 시간 06:00(수면 스킵 포함) 개장!", NamedTextColor.DARK_GRAY));
-        return simpleIcon(Material.PAPER, plainBold("오늘의 시장 속보", NamedTextColor.GOLD), lore);
+        return uiButton(Material.PAPER, "ui_news", plainBold("오늘의 시장 속보", NamedTextColor.GOLD), lore);
     }
 
     private ItemStack buildTopMoversIcon(boolean gainers) {
@@ -2163,13 +2034,12 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
     }
 
     private ItemStack buildWalletIcon(Player player, String tip) {
-        return simpleIcon(
+        return uiButton(
                 Material.SUNFLOWER,
+                "ui_wallet",
                 plainBold("내 지갑", NamedTextColor.YELLOW),
                 List.of(
-                        plain("연동 경제: " + getEconomyName(), NamedTextColor.GRAY),
-                        plain("보유 잔고: ", NamedTextColor.GRAY).append(plain(formatMoney(getBalance(player)), NamedTextColor.GREEN)),
-                        Component.empty(),
+                        plain("잔고: ", NamedTextColor.GRAY).append(plainBold(formatMoney(getBalance(player)), NamedTextColor.GREEN)),
                         plain(tip, NamedTextColor.DARK_GRAY)
                 )
         );
@@ -2236,13 +2106,10 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
             }
         }
         List<Component> lore = List.of(
-                plain("인벤토리의 일반 " + category.label + " 아이템을 한 번에 판매합니다.", NamedTextColor.GRAY),
-                plain("(이름·강화가 붙은 장비와 구매 전용 품목은 제외)", NamedTextColor.DARK_GRAY),
-                Component.empty(),
-                plain("판매 가능: " + totalCount + "개 (예상 " + formatMoney(totalValue) + ")", NamedTextColor.GREEN),
-                plain("▶ Shift + 좌클릭으로 일괄 판매", NamedTextColor.YELLOW)
+                plain("판매 가능: " + totalCount + "개 (" + formatMoney(totalValue) + ")", NamedTextColor.GREEN),
+                plain("▶ Shift + 좌클릭: 일괄 판매", NamedTextColor.YELLOW)
         );
-        return simpleIcon(Material.CHEST, plainBold(category.label + " 일괄 판매", NamedTextColor.GREEN), lore);
+        return uiButton(Material.CHEST, "ui_sell_all", plainBold(category.label + " 일괄 판매", NamedTextColor.GREEN), lore);
     }
 
     private String buildItemBadges(ShopItem item) {
@@ -2340,8 +2207,8 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
             case 12 -> openCategoryGui(player, ShopCategory.MINERAL, 0);
             case 19 -> openCategoryGui(player, ShopCategory.LOOT, 0);
             case 20 -> openCategoryGui(player, ShopCategory.BLOCK, 0);
-            case 15 -> openStockGui(player);
-            case 24 -> {
+            case 14 -> openStockGui(player);
+            case 16 -> {
                 ShopItem elytra = shopItems.get("elytra");
                 if (elytra != null) {
                     handleBuyItem(player, elytra, 1);
@@ -2350,12 +2217,12 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
                     openCategoryGui(player, ShopCategory.SPECIAL, 0);
                 }
             }
-            case 49 -> player.closeInventory();
+            case 31 -> player.closeInventory();
             default -> {
                 return;
             }
         }
-        if (slot != 24 && slot != 49) {
+        if (slot != 16 && slot != 31) {
             player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.45f, 1.1f);
         }
     }
