@@ -33,6 +33,6 @@ jobs:
       - name: Upload JAR artifact
         uses: actions/upload-artifact@v7
         with:
-          path: build/libs/StockShop-2.0.0.jar
+          path: StockShop-*.jar
           archive: false
           if-no-files-found: error
