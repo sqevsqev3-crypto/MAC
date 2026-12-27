@@ -1,5 +1,7 @@
 package com.example.stockshop;
 
+import com.destroystokyo.paper.profile.ProfileProperty;
+import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import java.io.File;
 import java.io.IOException;
@@ -8,10 +10,12 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
@@ -36,8 +40,8 @@ import org.bukkit.command.TabCompleter;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
-import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.entity.Villager;
@@ -56,11 +60,14 @@ import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.vehicle.VehicleEnterEvent;
+import org.bukkit.inventory.EntityEquipment;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.MainHand;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.LeatherArmorMeta;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.RegisteredServiceProvider;
@@ -89,12 +96,21 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
     private static final long AUTOSAVE_INTERVAL_TICKS = 1_200L;
     private static final long EDIT_SESSION_TIMEOUT_MS = 60_000L;
 
-    // 스파크라인 그래프 문자
+    // 스파크라인 그래프 문자 & 카테고리 진열대 슬롯 (7x3 = 21칸/페이지)
     private static final String[] SPARK_BLOCKS = {"▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"};
+    private static final int[] CATEGORY_SHOWCASE_SLOTS = {
+            10, 11, 12, 13, 14, 15, 16,
+            19, 20, 21, 22, 23, 24, 25,
+            28, 29, 30, 31, 32, 33, 34
+    };
+    private static final ShopCategory[] MAIN_CATEGORIES = {
+            ShopCategory.FARM, ShopCategory.LIVESTOCK, ShopCategory.MINERAL, ShopCategory.LOOT, ShopCategory.BLOCK
+    };
 
-    // PersistentDataContainer 키 (NPC 및 홀로그램 라벨 식별)
+    // PersistentDataContainer 키 (NPC 및 홀로그램 라벨 식별 + ServerLife 계절 연동)
     private NamespacedKey npcTagKey;
     private NamespacedKey npcLabelOwnerKey;
+    private NamespacedKey serverLifeSeasonKey;
 
     // 전역 설정
     private String targetWorldName = "world";
@@ -104,9 +120,11 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
     private long internalStartingBalance = 5_000L;
 
     private boolean allowUserCommand = false;
-    private String npcProfessionName = "FARMER";
     private String npcDisplayName = "상점 주인";
-    private String npcSubtitle = "우클릭으로 상점 열기";
+    private String npcSubtitle = "우클릭으로 시세 상점 · 주식 열기";
+    private String npcSkinName = "";
+    private String npcSkinTexture = "";
+    private String npcSkinSignature = "";
 
     private double meanReversionStrength = 0.22;
     private double supplyDemandMaxImpact = 0.20;
@@ -120,8 +138,11 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
     private boolean broadcastUpdate = true;
 
     private boolean stocksEnabled = true;
-    private double stockSellFeeRate = 0.01;
-    private int maxSharesPerStock = 0;
+    private double stockSellFeeRate = 0.025;
+    private int maxSharesPerStock = 50;
+    private boolean lockBuyAfterRumor = true;
+    private long lockBuyAfterNewsTicks = 1_200L;
+    private boolean lockBuyEntireNewsDay = false;
 
     // 런타임 상태
     private boolean usingVault = false;
@@ -162,6 +183,7 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
     public void onEnable() {
         npcTagKey = new NamespacedKey(this, "shop_npc");
         npcLabelOwnerKey = new NamespacedKey(this, "shop_npc_label_owner");
+        serverLifeSeasonKey = new NamespacedKey("serverlife", "current_season");
 
         saveDefaultConfig();
         loadSettings();
@@ -375,9 +397,11 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
         internalStartingBalance = Math.max(0L, cfg.getLong("currency.internal-starting-balance", 5_000L));
 
         allowUserCommand = cfg.getBoolean("npc.allow-user-command", false);
-        npcProfessionName = cfg.getString("npc.profession", "FARMER");
         npcDisplayName = cfg.getString("npc.display-name", "상점 주인");
-        npcSubtitle = cfg.getString("npc.subtitle", "우클릭으로 상점 열기");
+        npcSubtitle = cfg.getString("npc.subtitle", "우클릭으로 시세 상점 · 주식 열기");
+        npcSkinName = cfg.getString("npc.skin-name", "");
+        npcSkinTexture = cfg.getString("npc.skin-texture", "");
+        npcSkinSignature = cfg.getString("npc.skin-signature", "");
 
         meanReversionStrength = clamp(cfg.getDouble("market.mean-reversion-strength", 0.22), 0.0, 0.7);
         supplyDemandMaxImpact = clamp(cfg.getDouble("market.supply-demand-max-impact", 0.20), 0.0, 0.5);
@@ -391,8 +415,11 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
         broadcastUpdate = cfg.getBoolean("market.broadcast-update", true);
 
         stocksEnabled = cfg.getBoolean("stocks.enabled", true);
-        stockSellFeeRate = clamp(cfg.getDouble("stocks.sell-fee-rate", 0.01), 0.0, 0.25);
-        maxSharesPerStock = Math.max(0, cfg.getInt("stocks.max-shares-per-stock", 0));
+        stockSellFeeRate = clamp(cfg.getDouble("stocks.sell-fee-rate", 0.025), 0.0, 0.25);
+        maxSharesPerStock = Math.max(0, cfg.getInt("stocks.max-shares-per-stock", 50));
+        lockBuyAfterRumor = cfg.getBoolean("stocks.lock-buy-after-rumor", true);
+        lockBuyAfterNewsTicks = Math.max(0L, cfg.getLong("stocks.lock-buy-after-news-ticks", 1_200L));
+        lockBuyEntireNewsDay = cfg.getBoolean("stocks.lock-buy-entire-news-day", false);
     }
 
     private void loadDataFile() {
@@ -481,6 +508,17 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
                 }
             }
 
+            Map<StockRegion, Double> regionBonuses = new EnumMap<>(StockRegion.class);
+            ConfigurationSection regSec = sec.getConfigurationSection("stock-regions");
+            if (regSec != null) {
+                for (String rk : regSec.getKeys(false)) {
+                    StockRegion reg = StockRegion.fromName(rk);
+                    if (reg != null) {
+                        regionBonuses.put(reg, clamp(regSec.getDouble(rk, 0.0), -0.5, 0.5));
+                    }
+                }
+            }
+
             Map<String, Double> stockBonuses = new HashMap<>();
             ConfigurationSection stkSec = sec.getConfigurationSection("stocks");
             if (stkSec != null) {
@@ -489,9 +527,16 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
                 }
             }
 
+            Set<String> seasons = new HashSet<>();
+            for (String s : sec.getStringList("seasons")) {
+                if (s != null && !s.isBlank()) {
+                    seasons.add(s.toUpperCase(Locale.ROOT));
+                }
+            }
+
             newsPool.put(key, new NewsEvent(
                     key, title, headline, rumor,
-                    categoryBonuses, itemBonuses, themeBonuses, stockBonuses, allStocksBonus
+                    categoryBonuses, itemBonuses, themeBonuses, regionBonuses, stockBonuses, allStocksBonus, seasons
             ));
         }
     }
@@ -886,13 +931,41 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
 
         Component msg = Component.text("[저녁 찌라시] ", NamedTextColor.LIGHT_PURPLE, TextDecoration.BOLD)
                 .append(Component.text(picked.rumor, NamedTextColor.GRAY).decoration(TextDecoration.BOLD, false));
+        Component closeNote = lockBuyAfterRumor
+                ? Component.text("[주식 장 마감] ", NamedTextColor.RED, TextDecoration.BOLD)
+                        .append(Component.text("20:00~06:00 장 마감 구간에는 신규 주식 매수가 제한됩니다. (매도는 가능)", NamedTextColor.YELLOW)
+                                .decoration(TextDecoration.BOLD, false))
+                : null;
         Component actionBar = Component.text("소문: " + picked.title + " 조짐?", NamedTextColor.LIGHT_PURPLE);
 
         for (Player p : Bukkit.getOnlinePlayers()) {
             p.sendMessage(msg);
+            if (closeNote != null) p.sendMessage(closeNote);
             p.sendActionBar(actionBar);
             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.45f, 0.9f);
         }
+    }
+
+    /**
+     * 현재 주식 신규 매수가 제한된 구간인지 판별합니다. (매도는 항상 허용)
+     * @return 제한 사유 문자열, 매수 가능하면 null
+     */
+    private String getStockBuyLockReason() {
+        World world = getReferenceWorld();
+        long timeOfDay = (world != null) ? Math.floorMod(world.getFullTime(), TICKS_PER_DAY) : 0L;
+        boolean hasActiveNews = getCurrentNews() != null;
+
+        if (lockBuyAfterRumor && timeOfDay >= EVENING_RUMOR_TICK) {
+            return "장 마감(20:00~06:00) 구간에는 신규 매수가 제한됩니다! (매도는 가능)";
+        }
+        if (lockBuyEntireNewsDay && hasActiveNews) {
+            return "오늘은 시장 뉴스 발동일로 신규 매수가 제한됩니다! (매도는 가능)";
+        }
+        if (lockBuyAfterNewsTicks > 0L && hasActiveNews && timeOfDay < lockBuyAfterNewsTicks) {
+            long secLeft = Math.max(1L, Math.round((lockBuyAfterNewsTicks - timeOfDay) / 20.0));
+            return "속보 직후 서킷브레이커 발동 중! (약 " + secLeft + "초 후 매수 재개, 매도는 가능)";
+        }
+        return null;
     }
 
     public void updateMarketPrices(boolean manual) {
@@ -991,11 +1064,11 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
             }
             List<NewsEvent> candidates = new ArrayList<>();
             for (NewsEvent ev : newsPool.values()) {
-                if (!ev.key.equals(pendingRumorNewsKey)) {
+                if (!ev.key.equals(pendingRumorNewsKey) && isNewsEligibleForCurrentSeason(ev)) {
                     candidates.add(ev);
                 }
             }
-            return candidates.isEmpty() ? null : candidates.get(random.nextInt(candidates.size()));
+            return candidates.isEmpty() ? null : pickWeightedNews(candidates, random);
         }
 
         if (random.nextDouble() < newsChance) {
@@ -1004,12 +1077,64 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
         return null;
     }
 
+    private String getCurrentSeasonName() {
+        World world = getReferenceWorld();
+        if (world == null || serverLifeSeasonKey == null) return null;
+        String raw = world.getPersistentDataContainer().get(serverLifeSeasonKey, PersistentDataType.STRING);
+        return (raw != null && !raw.isBlank()) ? raw.toUpperCase(Locale.ROOT) : null;
+    }
+
+    private String formatKoreanSeason(String season) {
+        if (season == null) return null;
+        return switch (season) {
+            case "SPRING" -> "봄";
+            case "SUMMER" -> "여름";
+            case "AUTUMN" -> "가을";
+            case "WINTER" -> "겨울";
+            default -> null;
+        };
+    }
+
+    private boolean isNewsEligibleForCurrentSeason(NewsEvent ev) {
+        if (ev.seasons.isEmpty()) return true;
+        String cur = getCurrentSeasonName();
+        return cur == null || ev.seasons.contains(cur);
+    }
+
     private NewsEvent pickRandomNews(ThreadLocalRandom random) {
         if (newsPool.isEmpty()) {
             return null;
         }
-        List<NewsEvent> list = new ArrayList<>(newsPool.values());
-        return list.get(random.nextInt(list.size()));
+        List<NewsEvent> eligible = new ArrayList<>();
+        for (NewsEvent ev : newsPool.values()) {
+            if (isNewsEligibleForCurrentSeason(ev)) {
+                eligible.add(ev);
+            }
+        }
+        if (eligible.isEmpty()) {
+            eligible.addAll(newsPool.values());
+        }
+        return pickWeightedNews(eligible, random);
+    }
+
+    private NewsEvent pickWeightedNews(List<NewsEvent> list, ThreadLocalRandom random) {
+        String cur = getCurrentSeasonName();
+        double totalWeight = 0.0;
+        double[] weights = new double[list.size()];
+        for (int i = 0; i < list.size(); i++) {
+            NewsEvent ev = list.get(i);
+            // 현재 계절 맞춤 뉴스는 3.5배 높은 가중치로 등장!
+            double w = (cur != null && !ev.seasons.isEmpty() && ev.seasons.contains(cur)) ? 3.5 : 1.0;
+            weights[i] = w;
+            totalWeight += w;
+        }
+        double roll = random.nextDouble() * totalWeight;
+        double acc = 0.0;
+        for (int i = 0; i < list.size(); i++) {
+            acc += weights[i];
+            if (roll <= acc) return list.get(i);
+        }
+        return list.getLast();
     }
 
     private void broadcastOpeningNews(NewsEvent activeNews, boolean manual) {
@@ -1108,6 +1233,29 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
         };
     }
 
+    private ItemStack dyedLeather(Material mat, int r, int g, int b) {
+        ItemStack stack = new ItemStack(mat);
+        if (stack.getItemMeta() instanceof LeatherArmorMeta meta) {
+            meta.setColor(Color.fromRGB(r, g, b));
+            stack.setItemMeta(meta);
+        }
+        return stack;
+    }
+
+    private ResolvableProfile buildNpcProfile() {
+        if (npcSkinTexture != null && !npcSkinTexture.isBlank()) {
+            ResolvableProfile.Builder b = ResolvableProfile.resolvableProfile();
+            if (npcSkinName != null && !npcSkinName.isBlank()) b.name(npcSkinName);
+            b.addProperty(new ProfileProperty("textures", npcSkinTexture,
+                    (npcSkinSignature != null && !npcSkinSignature.isBlank()) ? npcSkinSignature : null));
+            return b.build();
+        }
+        if (npcSkinName != null && !npcSkinName.isBlank()) {
+            return ResolvableProfile.resolvableProfile().name(npcSkinName).build();
+        }
+        return null;
+    }
+
     private void spawnShopNpc(Player player) {
         Location loc = player.getLocation();
         World world = loc.getWorld();
@@ -1116,55 +1264,49 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
             return;
         }
 
-        Villager.Profession profession = resolveProfession(npcProfessionName);
-        Villager villager = world.spawn(loc, Villager.class, v -> {
-            v.setProfession(profession);
-            v.setVillagerLevel(5);
-            v.setVillagerExperience(1);
-            v.setAI(false);
-            v.setSilent(true);
-            v.setInvulnerable(true);
-            v.setCollidable(false);
-            v.setPersistent(true);
-            v.setRemoveWhenFarAway(false);
-            v.getPersistentDataContainer().set(npcTagKey, PersistentDataType.BYTE, (byte) 1);
+        world.spawn(loc, Mannequin.class, m -> {
+            m.setImmovable(true);
+            m.setInvulnerable(true);
+            m.setSilent(true);
+            m.setPersistent(true);
+            m.setRemoveWhenFarAway(false);
+            m.setMainHand(MainHand.RIGHT);
+            m.customName(plainBold(npcDisplayName, NamedTextColor.GOLD));
+            m.setCustomNameVisible(true);
+            m.setDescription(plain(npcSubtitle, NamedTextColor.YELLOW));
+
+            ResolvableProfile profile = buildNpcProfile();
+            if (profile != null) m.setProfile(profile);
+
+            EntityEquipment eq = m.getEquipment();
+            if (eq != null) {
+                eq.setChestplate(dyedLeather(Material.LEATHER_CHESTPLATE, 168, 118, 42));
+                eq.setLeggings(dyedLeather(Material.LEATHER_LEGGINGS, 36, 46, 72));
+                eq.setBoots(dyedLeather(Material.LEATHER_BOOTS, 78, 52, 34));
+                eq.setItemInMainHand(new ItemStack(Material.EMERALD));
+                eq.setItemInOffHand(new ItemStack(Material.WRITABLE_BOOK));
+            }
+            m.getPersistentDataContainer().set(npcTagKey, PersistentDataType.BYTE, (byte) 1);
         });
 
-        // 머리 위 홀로그램 이름표 생성 (TextDisplay)
-        Location labelLoc = loc.clone().add(0.0, 2.30, 0.0);
-        Component labelText = Component.text(npcDisplayName, NamedTextColor.GOLD, TextDecoration.BOLD)
-                .append(Component.newline())
-                .append(Component.text(npcSubtitle, NamedTextColor.YELLOW).decoration(TextDecoration.BOLD, false));
-
-        world.spawn(labelLoc, TextDisplay.class, display -> {
-            display.text(labelText);
-            display.setBillboard(Display.Billboard.CENTER);
-            display.setDefaultBackground(false);
-            display.setBackgroundColor(Color.fromARGB(135, 15, 23, 42));
-            display.setShadowed(true);
-            display.setSeeThrough(false);
-            display.setInvulnerable(true);
-            display.setPersistent(true);
-            display.getPersistentDataContainer().set(npcLabelOwnerKey, PersistentDataType.STRING, villager.getUniqueId().toString());
-        });
-
-        player.playSound(loc, Sound.ENTITY_VILLAGER_YES, 0.8f, 1.0f);
-        player.sendMessage(Component.text("[상점 NPC] ", NamedTextColor.GOLD)
-                .append(Component.text("현재 위치에 상점 주인 NPC를 소환했습니다! (제거: NPC를 보고 /상점npc 제거)", NamedTextColor.GREEN)));
+        player.playSound(loc, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, 1.25f);
+        player.sendMessage(Component.text("[상점 NPC] ", NamedTextColor.GOLD, TextDecoration.BOLD)
+                .append(Component.text("마네킹 상점 주인 NPC를 소환했습니다! (제거: 바라보고 /상점npc 제거)", NamedTextColor.GREEN)
+                        .decoration(TextDecoration.BOLD, false)));
     }
 
     private void removeLookedShopNpc(Player player) {
         Location eye = player.getEyeLocation();
         Vector direction = eye.getDirection().normalize();
 
-        Villager bestTarget = null;
+        Entity bestTarget = null;
         double bestScore = -1.0;
 
         for (Entity entity : player.getNearbyEntities(6.0, 6.0, 6.0)) {
-            if (!(entity instanceof Villager villager) || !isShopNpc(villager)) {
+            if (!(entity instanceof Mannequin || entity instanceof Villager) || !isShopNpc(entity)) {
                 continue;
             }
-            Vector toEntity = villager.getLocation().add(0.0, 1.0, 0.0).toVector().subtract(eye.toVector());
+            Vector toEntity = entity.getLocation().add(0.0, 1.0, 0.0).toVector().subtract(eye.toVector());
             double distance = toEntity.length();
             if (distance > 6.5) {
                 continue;
@@ -1174,7 +1316,7 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
                 double score = dot - (distance * 0.03);
                 if (score > bestScore) {
                     bestScore = score;
-                    bestTarget = villager;
+                    bestTarget = entity;
                 }
             }
         }
@@ -1188,7 +1330,7 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
         bestTarget.remove();
         player.playSound(player.getLocation(), Sound.ENTITY_ITEM_BREAK, 0.6f, 1.0f);
         player.sendMessage(Component.text("[상점 NPC] ", NamedTextColor.GOLD)
-                .append(Component.text("상점 주인 NPC와 이름표를 제거했습니다.", NamedTextColor.YELLOW)));
+                .append(Component.text("상점 주인 NPC를 제거했습니다.", NamedTextColor.YELLOW)));
     }
 
     private void removeNpcLabels(Entity villager) {
@@ -1275,7 +1417,7 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
 
     private void openMainHub(Player player) {
         ShopGuiHolder holder = new ShopGuiHolder(GuiType.MAIN_HUB, null, null, 0);
-        Inventory inv = Bukkit.createInventory(holder, 45, plainBold("주식형 상점 메인", NamedTextColor.DARK_GRAY));
+        Inventory inv = Bukkit.createInventory(holder, 54, plainBold("✦ StockShop 거래소 허브 ✦", NamedTextColor.GOLD));
         holder.setInventory(inv);
         renderGui(holder, player);
         player.openInventory(inv);
@@ -1283,11 +1425,12 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
 
     private void openCategoryGui(Player player, ShopCategory category, int page) {
         List<ShopItem> list = getItemsByCategory(category);
-        int maxPage = Math.max(0, (list.size() - 1) / 45);
+        int perPage = CATEGORY_SHOWCASE_SLOTS.length;
+        int maxPage = Math.max(0, (list.size() - 1) / perPage);
         int safePage = (int) clampLong(page, 0L, maxPage);
 
         ShopGuiHolder holder = new ShopGuiHolder(GuiType.CATEGORY, category, null, safePage);
-        Component title = plainBold(category.label + " 상점", category.color)
+        Component title = plainBold("✦ " + category.label + " 시세 상점", category.color)
                 .append(Component.text(" (" + (safePage + 1) + "/" + (maxPage + 1) + ")", NamedTextColor.GRAY)
                         .decoration(TextDecoration.BOLD, false));
         Inventory inv = Bukkit.createInventory(holder, 54, title);
@@ -1302,7 +1445,7 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
             return;
         }
         ShopGuiHolder holder = new ShopGuiHolder(GuiType.STOCKS, null, null, 0);
-        Inventory inv = Bukkit.createInventory(holder, 45, plainBold("한·미 테마 대장주 시장", NamedTextColor.DARK_AQUA));
+        Inventory inv = Bukkit.createInventory(holder, 54, plainBold("✦ 한·미 테마 주식 거래소 ✦", NamedTextColor.AQUA));
         holder.setInventory(inv);
         renderGui(holder, player);
         player.openInventory(inv);
@@ -1350,79 +1493,153 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
         Inventory inv = holder.getInventory();
         inv.clear();
         fillBackground(inv, Material.GRAY_STAINED_GLASS_PANE);
+        fillRow(inv, 0, Material.BLACK_STAINED_GLASS_PANE);
+        fillRow(inv, 3, Material.BLACK_STAINED_GLASS_PANE);
+        fillRow(inv, 5, Material.BLACK_STAINED_GLASS_PANE);
 
-        // 상단: 오늘의 속보판 (신문)
+        // 상단 골드 액자 + 오늘의 시장 속보 & 거래 상태 배너
+        ItemStack goldPane = simpleIcon(Material.YELLOW_STAINED_GLASS_PANE, Component.text(" "), List.of());
+        ItemStack cyanPane = simpleIcon(Material.CYAN_STAINED_GLASS_PANE, Component.text(" "), List.of());
+        inv.setItem(0, goldPane);
+        inv.setItem(8, goldPane);
+        inv.setItem(3, goldPane);
+        inv.setItem(5, goldPane);
         inv.setItem(4, buildNewsIcon());
 
-        // 2번째 줄: 5대 카테고리
-        inv.setItem(11, buildCategoryButton(ShopCategory.FARM));
-        inv.setItem(12, buildCategoryButton(ShopCategory.LIVESTOCK));
-        inv.setItem(13, buildCategoryButton(ShopCategory.MINERAL));
-        inv.setItem(14, buildCategoryButton(ShopCategory.LOOT));
-        inv.setItem(15, buildCategoryButton(ShopCategory.BLOCK));
+        // 좌측 실물 상점 5대 카테고리 (10, 11, 12, 19, 20) + 좌우 프레임
+        inv.setItem(9, cyanPane);
+        inv.setItem(18, cyanPane);
+        inv.setItem(10, buildCategoryButton(ShopCategory.FARM));
+        inv.setItem(11, buildCategoryButton(ShopCategory.LIVESTOCK));
+        inv.setItem(12, buildCategoryButton(ShopCategory.MINERAL));
+        inv.setItem(19, buildCategoryButton(ShopCategory.LOOT));
+        inv.setItem(20, buildCategoryButton(ShopCategory.BLOCK));
+        inv.setItem(21, simpleIcon(
+                Material.SPYGLASS,
+                plainBold("생활 경제 가이드", NamedTextColor.AQUA),
+                List.of(
+                        plain("━━━━━━━━━━━━━━", NamedTextColor.DARK_GRAY),
+                        plain("• 농사: ", NamedTextColor.GREEN).append(plain("저점 보장 · 안정 수익형", NamedTextColor.WHITE)),
+                        plain("• 축산: ", NamedTextColor.YELLOW).append(plain("목장 교환소 시너지 부업형", NamedTextColor.WHITE)),
+                        plain("• 광물/사냥: ", NamedTextColor.AQUA).append(plain("균형 성장 · 탐험 보상형", NamedTextColor.WHITE)),
+                        plain("• 낚시: ", NamedTextColor.LIGHT_PURPLE).append(plain("저점 낮음 · 대물 한 방 로또형", NamedTextColor.WHITE)),
+                        plain("• 주식: ", NamedTextColor.GOLD).append(plain("뉴스/장마감 전략 투자형", NamedTextColor.WHITE))
+                )
+        ));
 
-        // 3번째 줄: 초 하이엔드 겉날개 스포트라이트
+        // 중앙 세로 디바이더 (실물 상점 ↔ 증시·특가 구역)
+        inv.setItem(13, goldPane);
+        inv.setItem(22, goldPane);
+        inv.setItem(17, goldPane);
+        inv.setItem(26, goldPane);
+
+        // 우측 증시 & 스포트라이트 구역
+        inv.setItem(14, buildTopMoversIcon(true));
+        if (stocksEnabled) {
+            String lockReason = getStockBuyLockReason();
+            List<Component> stkLore = new ArrayList<>();
+            stkLore.add(plain("━━━━━━━━━━━━━━", NamedTextColor.DARK_GRAY));
+            stkLore.add(plain("한국 대장주 5종 + 미국 대장주 5종", NamedTextColor.WHITE));
+            stkLore.add(plain("28종 글로벌 뉴스와 실시간 연동됩니다!", NamedTextColor.AQUA));
+            stkLore.add(Component.empty());
+            stkLore.add(plain("장 상태: ", NamedTextColor.GRAY).append(
+                    lockReason == null
+                            ? plainBold("● 정규장 거래 가능", NamedTextColor.GREEN)
+                            : plainBold("● 매수 제한 (매도 가능)", NamedTextColor.RED)
+            ));
+            stkLore.add(plain("보유 평가액: ", NamedTextColor.GRAY)
+                    .append(plain(formatMoney(calculatePortfolioValue(player.getUniqueId())), NamedTextColor.YELLOW)));
+            stkLore.add(Component.empty());
+            stkLore.add(plain("▶ 클릭하여 주식 거래소 입장", NamedTextColor.GREEN));
+            ItemStack stkBtn = simpleIcon(Material.NETHER_STAR, plainBold("★ 한·미 테마 주식 거래소 ★", NamedTextColor.GOLD), stkLore);
+            applyGlint(stkBtn);
+            inv.setItem(15, stkBtn);
+        }
+        inv.setItem(16, buildTopMoversIcon(false));
+
         ItemStack amberGlow = simpleIcon(Material.ORANGE_STAINED_GLASS_PANE, Component.text(" "), List.of());
-        inv.setItem(21, amberGlow);
         inv.setItem(23, amberGlow);
+        inv.setItem(25, amberGlow);
         ShopItem elytra = shopItems.get("elytra");
         if (elytra != null) {
-            inv.setItem(22, buildElytraSpotlightIcon(elytra));
+            inv.setItem(24, buildElytraSpotlightIcon(elytra));
         } else {
-            inv.setItem(22, buildCategoryButton(ShopCategory.SPECIAL));
+            inv.setItem(24, buildCategoryButton(ShopCategory.SPECIAL));
         }
 
-        // 4번째 줄: 급등 TOP 3 / 지갑 / 시계 / 급락 TOP 3 / 한·미 주식
-        inv.setItem(29, buildTopMoversIcon(true));
-        inv.setItem(30, buildWalletIcon(player, "좌클릭: 구매 | 우클릭: 판매"));
-        inv.setItem(31, buildClockIcon());
-        inv.setItem(32, buildTopMoversIcon(false));
+        // 5행: 내 지갑 · 포트폴리오 · 시장 시계
+        inv.setItem(38, buildWalletIcon(player, "좌클릭: 구매 | 우클릭: 판매"));
+        inv.setItem(40, buildPortfolioIcon(player));
+        inv.setItem(42, buildClockIcon());
 
-        if (stocksEnabled) {
-            List<Component> stkLore = List.of(
-                    plain("한국 대장주 5종 + 미국 대장주 5종", NamedTextColor.GRAY),
-                    plain("테마 연동 뉴스와 함께 등락합니다!", NamedTextColor.AQUA),
-                    Component.empty(),
-                    plain("보유 평가액: ", NamedTextColor.GRAY)
-                            .append(plain(formatMoney(calculatePortfolioValue(player.getUniqueId())), NamedTextColor.YELLOW)),
-                    plain("▶ 클릭하여 주식 시장 입장", NamedTextColor.GREEN)
-            );
-            inv.setItem(33, simpleIcon(Material.BOOK, plainBold("한·미 테마 주식 시장", NamedTextColor.GOLD), stkLore));
-        }
-
-        // 하단: 닫기
-        inv.setItem(40, simpleIcon(Material.BARRIER, plain("닫기", NamedTextColor.RED), List.of()));
+        // 6행: 닫기
+        inv.setItem(45, goldPane);
+        inv.setItem(53, goldPane);
+        inv.setItem(49, simpleIcon(Material.BARRIER, plainBold("상점 닫기", NamedTextColor.RED), List.of()));
     }
 
     private void renderCategoryGui(ShopGuiHolder holder, Player player) {
         Inventory inv = holder.getInventory();
         inv.clear();
+        fillBackground(inv, Material.BLACK_STAINED_GLASS_PANE);
 
+        // 상단 1행: 카테고리 즉시 전환 탭 (1~5) + 속보 미니카드 (7)
+        for (int i = 0; i < MAIN_CATEGORIES.length; i++) {
+            ShopCategory c = MAIN_CATEGORIES[i];
+            boolean selected = (c == holder.category);
+            ItemStack tab = simpleIcon(
+                    c.icon,
+                    plainBold((selected ? "✦ " : "") + c.label + (selected ? " (현재)" : ""),
+                            selected ? NamedTextColor.GREEN : c.color),
+                    List.of(
+                            plain(c.description, NamedTextColor.GRAY),
+                            selected ? plain("현재 보고 있는 카테고리입니다.", NamedTextColor.GREEN)
+                                    : plain("▶ 클릭하여 바로 이동", NamedTextColor.YELLOW)
+                    )
+            );
+            if (selected) applyGlint(tab);
+            inv.setItem(1 + i, tab);
+        }
+        inv.setItem(7, buildNewsIcon());
+
+        // 좌우 카테고리 테마 컬러 액자 테두리
+        Material accentPane = categoryAccentPane(holder.category);
+        ItemStack frame = simpleIcon(accentPane, Component.text(" "), List.of());
+        for (int r = 1; r <= 3; r++) {
+            inv.setItem(r * 9, frame);
+            inv.setItem(r * 9 + 8, frame);
+        }
+        fillRow(inv, 4, Material.GRAY_STAINED_GLASS_PANE);
+
+        // 중앙 7×3 = 21칸 깔끔한 진열대
         List<ShopItem> list = getItemsByCategory(holder.category);
-        int maxPage = Math.max(0, (list.size() - 1) / 45);
+        int perPage = CATEGORY_SHOWCASE_SLOTS.length;
+        int maxPage = Math.max(0, (list.size() - 1) / perPage);
         int safePage = (int) clampLong(holder.page, 0L, maxPage);
         holder.page = safePage;
 
-        int start = safePage * 45;
-        int end = Math.min(list.size(), start + 45);
+        ItemStack emptySlot = simpleIcon(Material.LIGHT_GRAY_STAINED_GLASS_PANE, Component.text(" "), List.of());
+        for (int s : CATEGORY_SHOWCASE_SLOTS) {
+            inv.setItem(s, emptySlot);
+        }
+
+        int start = safePage * perPage;
+        int end = Math.min(list.size(), start + perPage);
         for (int i = start; i < end; i++) {
-            inv.setItem(i - start, buildShopItemIcon(list.get(i), player));
+            inv.setItem(CATEGORY_SHOWCASE_SLOTS[i - start], buildShopItemIcon(list.get(i), player));
         }
 
-        ItemStack filler = simpleIcon(Material.GRAY_STAINED_GLASS_PANE, Component.text(" "), List.of());
-        for (int slot = 45; slot < 54; slot++) {
-            inv.setItem(slot, filler);
-        }
-
+        // 하단 6행: 네비게이션 & 일괄 판매 컨트롤 바
+        fillRow(inv, 5, Material.BLACK_STAINED_GLASS_PANE);
         if (safePage > 0) {
-            inv.setItem(45, simpleIcon(Material.ARROW, plain("◀ 이전 페이지", NamedTextColor.YELLOW), List.of()));
+            inv.setItem(45, simpleIcon(Material.ARROW, plainBold("◀ 이전 페이지", NamedTextColor.YELLOW), List.of()));
         }
-        inv.setItem(48, simpleIcon(Material.OAK_DOOR, plain("◀ 메인으로", NamedTextColor.YELLOW), List.of()));
+        inv.setItem(47, simpleIcon(Material.OAK_DOOR, plainBold("◀ 메인 허브로", NamedTextColor.YELLOW), List.of()));
         inv.setItem(49, buildWalletIcon(player, "좌: 1개 / Shift+좌: 1묶음 | 우: 1개 / Shift+우: 전량"));
         inv.setItem(50, buildClockIcon());
         inv.setItem(51, buildCategorySellAllIcon(holder.category, player));
         if (safePage < maxPage) {
-            inv.setItem(53, simpleIcon(Material.ARROW, plain("다음 페이지 ▶", NamedTextColor.YELLOW), List.of()));
+            inv.setItem(53, simpleIcon(Material.ARROW, plainBold("다음 페이지 ▶", NamedTextColor.YELLOW), List.of()));
         }
     }
 
@@ -1430,10 +1647,55 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
         Inventory inv = holder.getInventory();
         inv.clear();
         fillBackground(inv, Material.GRAY_STAINED_GLASS_PANE);
+        fillRow(inv, 0, Material.BLACK_STAINED_GLASS_PANE);
+        fillRow(inv, 2, Material.BLACK_STAINED_GLASS_PANE);
+        fillRow(inv, 5, Material.BLACK_STAINED_GLASS_PANE);
 
+        ItemStack goldPane = simpleIcon(Material.YELLOW_STAINED_GLASS_PANE, Component.text(" "), List.of());
+        inv.setItem(0, goldPane);
+        inv.setItem(8, goldPane);
+        inv.setItem(46, goldPane);
+        inv.setItem(52, goldPane);
+
+        // 상단 1행: 거래 상태 배지(2) · 오늘의 시장 속보(4) · 거래 규칙/한도(6)
+        String lockReason = getStockBuyLockReason();
+        inv.setItem(2, simpleIcon(
+                lockReason == null ? Material.LIME_DYE : Material.RED_DYE,
+                plainBold(lockReason == null ? "● 정규장 거래 중 (매수/매도 가능)" : "● 신규 매수 제한 중 (매도 가능)",
+                        lockReason == null ? NamedTextColor.GREEN : NamedTextColor.RED),
+                lockReason == null
+                        ? List.of(
+                                plain("━━━━━━━━━━━━━━", NamedTextColor.DARK_GRAY),
+                                plain("현재 자유롭게 주식을 매수·매도할 수 있습니다.", NamedTextColor.WHITE),
+                                plain("※ 20:00~06:00 장 마감 및 속보 직후에는 매수 제한", NamedTextColor.DARK_GRAY)
+                        )
+                        : List.of(
+                                plain("━━━━━━━━━━━━━━", NamedTextColor.DARK_GRAY),
+                                plain(lockReason, NamedTextColor.YELLOW),
+                                plain("보유 주식 매도는 언제든 가능합니다!", NamedTextColor.AQUA)
+                        )
+        ));
         inv.setItem(4, buildNewsIcon());
+        inv.setItem(6, simpleIcon(
+                Material.WRITABLE_BOOK,
+                plainBold("거래소 규정 & 수수료", NamedTextColor.AQUA),
+                List.of(
+                        plain("━━━━━━━━━━━━━━", NamedTextColor.DARK_GRAY),
+                        plain("종목당 최대 보유: ", NamedTextColor.GRAY)
+                                .append(plain(maxSharesPerStock > 0 ? maxSharesPerStock + "주" : "무제한", NamedTextColor.YELLOW)),
+                        plain("매도 거래세: ", NamedTextColor.GRAY)
+                                .append(plain(formatFeePercent(stockSellFeeRate), NamedTextColor.GOLD)),
+                        plain("장 마감(20:00~06:00): ", NamedTextColor.GRAY)
+                                .append(plain(lockBuyAfterRumor ? "신규 매수 금지" : "자유 거래", NamedTextColor.RED)),
+                        plain("뉴스 직후 서킷브레이커: ", NamedTextColor.GRAY)
+                                .append(plain(lockBuyAfterNewsTicks > 0 ? Math.round(lockBuyAfterNewsTicks / 20.0) + "초 매수 정지" : "미사용", NamedTextColor.LIGHT_PURPLE))
+                )
+        ));
 
-        // 한국 5종 (슬롯 11~15)
+        // 2행: 한국 5종 (10 배너, 11~15 종목, 16 KR 지수 요약)
+        ItemStack redPane = simpleIcon(Material.RED_STAINED_GLASS_PANE, Component.text(" "), List.of());
+        inv.setItem(9, redPane);
+        inv.setItem(17, redPane);
         inv.setItem(10, simpleIcon(
                 Material.RED_BANNER,
                 plainBold("KR · 한국 테마 대장주", NamedTextColor.RED),
@@ -1441,28 +1703,74 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
         ));
         List<StockEntry> krList = stockOrder.stream().filter(s -> s.region == StockRegion.KR).limit(5).toList();
         for (int i = 0; i < krList.size(); i++) {
-            inv.setItem(11 + i, buildStockIcon(krList.get(i), player));
+            inv.setItem(11 + i, buildStockIcon(krList.get(i), player, lockReason));
         }
+        inv.setItem(16, buildRegionIndexIcon(StockRegion.KR, krList));
 
-        // 미국 5종 (슬롯 20~24)
-        inv.setItem(19, simpleIcon(
+        // 4행: 미국 5종 (28 배너, 29~33 종목, 34 US 지수 요약)
+        ItemStack bluePane = simpleIcon(Material.LIGHT_BLUE_STAINED_GLASS_PANE, Component.text(" "), List.of());
+        inv.setItem(27, bluePane);
+        inv.setItem(35, bluePane);
+        inv.setItem(28, simpleIcon(
                 Material.BLUE_BANNER,
                 plainBold("US · 미국 테마 대장주", NamedTextColor.AQUA),
                 List.of(plain("반도체 · 모빌리티 · 바이오 · 금융 · 에너지", NamedTextColor.GRAY))
         ));
         List<StockEntry> usList = stockOrder.stream().filter(s -> s.region == StockRegion.US).limit(5).toList();
         for (int i = 0; i < usList.size(); i++) {
-            inv.setItem(20 + i, buildStockIcon(usList.get(i), player));
+            inv.setItem(29 + i, buildStockIcon(usList.get(i), player, lockReason));
         }
+        inv.setItem(34, buildRegionIndexIcon(StockRegion.US, usList));
 
-        // 요약 바
-        inv.setItem(30, buildPortfolioIcon(player));
-        inv.setItem(31, buildWalletIcon(player, "좌: 1주 매수 / Shift+좌: 10주 / 우: 1주 매도 / Shift+우: 전량"));
-        inv.setItem(32, buildClockIcon());
+        // 5행: 요약 바
+        inv.setItem(38, buildPortfolioIcon(player));
+        inv.setItem(40, buildWalletIcon(player, "좌: 1주 매수 / Shift+좌: 10주 | 우: 1주 매도 / Shift+우: 전량"));
+        inv.setItem(42, buildClockIcon());
 
-        inv.setItem(36, simpleIcon(Material.OAK_DOOR, plain("◀ 메인으로", NamedTextColor.YELLOW), List.of()));
-        inv.setItem(40, simpleIcon(Material.BARRIER, plain("닫기", NamedTextColor.RED), List.of()));
-        inv.setItem(44, simpleIcon(Material.COMPASS, plain("새로고침", NamedTextColor.AQUA), List.of()));
+        // 6행: 네비게이션
+        inv.setItem(45, simpleIcon(Material.OAK_DOOR, plainBold("◀ 메인 허브로", NamedTextColor.YELLOW), List.of()));
+        inv.setItem(49, simpleIcon(Material.BARRIER, plainBold("닫기", NamedTextColor.RED), List.of()));
+        inv.setItem(53, simpleIcon(Material.COMPASS, plainBold("시세 새로고침", NamedTextColor.AQUA), List.of()));
+    }
+
+    private Material categoryAccentPane(ShopCategory cat) {
+        if (cat == null) return Material.GRAY_STAINED_GLASS_PANE;
+        return switch (cat) {
+            case FARM -> Material.LIME_STAINED_GLASS_PANE;
+            case LIVESTOCK -> Material.YELLOW_STAINED_GLASS_PANE;
+            case MINERAL -> Material.LIGHT_BLUE_STAINED_GLASS_PANE;
+            case LOOT -> Material.PURPLE_STAINED_GLASS_PANE;
+            case BLOCK -> Material.BROWN_STAINED_GLASS_PANE;
+            case SPECIAL -> Material.ORANGE_STAINED_GLASS_PANE;
+        };
+    }
+
+    private ItemStack buildRegionIndexIcon(StockRegion region, List<StockEntry> list) {
+        double avgPct = list.isEmpty() ? 0.0
+                : list.stream().mapToDouble(StockEntry::getChangePercent).average().orElse(0.0);
+        NamedTextColor col = avgPct > 0.05 ? NamedTextColor.RED : (avgPct < -0.05 ? NamedTextColor.AQUA : NamedTextColor.GRAY);
+        String arrow = avgPct > 0.05 ? "▲" : (avgPct < -0.05 ? "▼" : "━");
+        List<Component> lore = new ArrayList<>();
+        lore.add(plain("━━━━━━━━━━━━━━", NamedTextColor.DARK_GRAY));
+        lore.add(plain("평균 등락률: ", NamedTextColor.GRAY).append(plainBold(arrow + " " + formatPercent(avgPct), col)));
+        for (StockEntry s : list) {
+            lore.add(plain("• " + s.displayName + " ", NamedTextColor.WHITE)
+                    .append(plain(formatPercent(s.getChangePercent()), s.getChangeColor())));
+        }
+        return simpleIcon(
+                region == StockRegion.KR ? Material.REDSTONE_TORCH : Material.SOUL_TORCH,
+                plainBold(region == StockRegion.KR ? "KR 종합 지수" : "US 종합 지수",
+                        region == StockRegion.KR ? NamedTextColor.RED : NamedTextColor.AQUA),
+                lore
+        );
+    }
+
+    private void applyGlint(ItemStack stack) {
+        ItemMeta meta = stack.getItemMeta();
+        if (meta != null) {
+            meta.setEnchantmentGlintOverride(true);
+            stack.setItemMeta(meta);
+        }
     }
 
     private void renderEditItemList(ShopGuiHolder holder) {
@@ -1667,14 +1975,28 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
     // =========================================================================
 
     private ItemStack buildCategoryButton(ShopCategory cat) {
-        int count = getItemsByCategory(cat).size();
+        List<ShopItem> list = getItemsByCategory(cat);
+        double avgPct = list.isEmpty() ? 0.0
+                : list.stream().mapToDouble(ShopItem::getChangePercent).average().orElse(0.0);
+        NamedTextColor avgCol = avgPct > 0.05 ? NamedTextColor.RED : (avgPct < -0.05 ? NamedTextColor.AQUA : NamedTextColor.GRAY);
+        String roleTag = switch (cat) {
+            case FARM -> "저점 보장 · 안정 수익";
+            case LIVESTOCK -> "목장 교환소 시너지";
+            case MINERAL -> "균형 성장 · 강화 자금";
+            case LOOT -> "탐험 · 사냥 보상";
+            case BLOCK -> "건축 자재 · 시세 순환";
+            case SPECIAL -> "하이엔드 특별 진열";
+        };
         List<Component> lore = List.of(
-                plain(cat.description, NamedTextColor.GRAY),
-                plain("등록 품목: " + count + "종", NamedTextColor.DARK_GRAY),
+                plain("━━━━━━━━━━━━━━", NamedTextColor.DARK_GRAY),
+                plain(cat.description, NamedTextColor.WHITE),
+                plain("특징: " + roleTag, NamedTextColor.AQUA),
+                plain("품목: " + list.size() + "종 | 평균 등락 ", NamedTextColor.GRAY)
+                        .append(plain(formatPercent(avgPct), avgCol)),
                 Component.empty(),
-                plain("▶ 클릭하여 카테고리 열기", NamedTextColor.YELLOW)
+                plain("▶ 클릭하여 상점 열기", NamedTextColor.YELLOW)
         );
-        return simpleIcon(cat.icon, plainBold(cat.label, cat.color), lore);
+        return simpleIcon(cat.icon, plainBold("✦ " + cat.label, cat.color), lore);
     }
 
     private ItemStack buildElytraSpotlightIcon(ShopItem elytra) {
@@ -1743,46 +2065,55 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
         return simpleIcon(item.material, plainBold(item.displayName, NamedTextColor.WHITE), lore);
     }
 
-    private ItemStack buildStockIcon(StockEntry stock, Player player) {
+    private ItemStack buildStockIcon(StockEntry stock, Player player, String buyLockReason) {
         double pct = stock.getChangePercent();
         NamedTextColor changeColor = stock.getChangeColor();
         long diff = stock.currentPrice - stock.previousPrice;
         String arrow = pct > 0.05 ? "▲" : (pct < -0.05 ? "▼" : "━");
 
         List<Component> lore = new ArrayList<>();
+        lore.add(plain("━━━━━━━━━━━━━━", NamedTextColor.DARK_GRAY));
         lore.add(plain(stock.region.label + " · 테마: " + stock.theme.label, NamedTextColor.DARK_GRAY));
         String badges = buildStockBadges(stock);
         if (!badges.isEmpty()) {
             lore.add(plain(badges, NamedTextColor.LIGHT_PURPLE));
         }
         lore.add(plain("현재가: ", NamedTextColor.GRAY)
-                .append(plain(formatMoney(stock.currentPrice), NamedTextColor.GOLD)));
+                .append(plainBold(formatMoney(stock.currentPrice), NamedTextColor.GOLD)));
         lore.add(plain("전일 대비: ", NamedTextColor.GRAY)
                 .append(plain(arrow + " " + formatSignedMoney(diff) + " (" + formatPercent(pct) + ")", changeColor)));
         lore.add(plain("기준가: " + formatNumber(stock.basePrice) + "원 | 범위 " + formatNumber(stock.minPrice) + "~" + formatNumber(stock.maxPrice), NamedTextColor.DARK_GRAY));
-        lore.add(plain("흐름: ", NamedTextColor.DARK_GRAY)
+        lore.add(plain("7일 흐름: ", NamedTextColor.DARK_GRAY)
                 .append(plain(buildSparkline(stock.history), NamedTextColor.AQUA)));
         lore.add(plain("어제 거래: 매수 " + stock.boughtYesterday + "주 / 매도 " + stock.soldYesterday + "주", NamedTextColor.DARK_GRAY));
 
         StockHolding holding = getHolding(player.getUniqueId(), stock.key);
-        if (holding != null && holding.shares > 0) {
+        boolean hasShares = holding != null && holding.shares > 0;
+        if (hasShares) {
             double eval = holding.shares * (double) stock.currentPrice;
             double cost = holding.shares * holding.avgPrice;
             double pnl = eval - cost;
             double pnlPct = (cost > 0.0) ? (pnl / cost) * 100.0 : 0.0;
             NamedTextColor pnlColor = pnl > 0.5 ? NamedTextColor.RED : (pnl < -0.5 ? NamedTextColor.AQUA : NamedTextColor.GRAY);
             lore.add(Component.empty());
-            lore.add(plain("보유: " + holding.shares + "주 (평단 " + formatMoney(holding.avgPrice) + ")", NamedTextColor.YELLOW));
+            lore.add(plain("보유: " + holding.shares + (maxSharesPerStock > 0 ? "/" + maxSharesPerStock : "")
+                    + "주 (평단 " + formatMoney(holding.avgPrice) + ")", NamedTextColor.YELLOW));
             lore.add(plain("평가손익: ", NamedTextColor.GRAY)
-                    .append(plain(formatSignedMoney(Math.round(pnl)) + " (" + formatPercent(pnlPct) + ")", pnlColor)));
+                    .append(plainBold(formatSignedMoney(Math.round(pnl)) + " (" + formatPercent(pnlPct) + ")", pnlColor)));
         }
 
         lore.add(Component.empty());
-        lore.add(plain("▶ 좌클릭: 1주 매수 / Shift+좌클릭: 최대 10주 매수", NamedTextColor.YELLOW));
+        if (buyLockReason != null) {
+            lore.add(plainBold("⛔ 현재 신규 매수 제한 구간", NamedTextColor.RED));
+        } else {
+            lore.add(plain("▶ 좌클릭: 1주 매수 / Shift+좌클릭: 최대 10주 매수", NamedTextColor.YELLOW));
+        }
         lore.add(plain("▶ 우클릭: 1주 매도 / Shift+우클릭: 전량 매도", NamedTextColor.AQUA));
         lore.add(plain("※ 매도 시 거래세 " + formatFeePercent(stockSellFeeRate) + " 적용", NamedTextColor.DARK_GRAY));
 
-        return simpleIcon(stock.icon, plainBold(stock.displayName, NamedTextColor.WHITE), lore);
+        ItemStack icon = simpleIcon(stock.icon, plainBold(stock.displayName, hasShares ? NamedTextColor.GOLD : NamedTextColor.WHITE), lore);
+        if (hasShares) applyGlint(icon);
+        return icon;
     }
 
     private ItemStack buildNewsIcon() {
@@ -1798,6 +2129,11 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
         if (!pendingRumorText.isEmpty()) {
             lore.add(Component.empty());
             lore.add(plain("[저녁 찌라시] " + pendingRumorText, NamedTextColor.LIGHT_PURPLE));
+        }
+        String seasonKo = formatKoreanSeason(getCurrentSeasonName());
+        if (seasonKo != null) {
+            lore.add(Component.empty());
+            lore.add(plain("현재 계절: " + seasonKo + " (계절 맞춤 뉴스 자동 연계 중)", NamedTextColor.GREEN));
         }
         lore.add(Component.empty());
         lore.add(plain("매일 마크 시간 06:00(수면 스킵 포함) 개장!", NamedTextColor.DARK_GRAY));
@@ -1996,12 +2332,13 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
 
     private void handleMainHubClick(Player player, int slot) {
         switch (slot) {
-            case 11 -> openCategoryGui(player, ShopCategory.FARM, 0);
-            case 12 -> openCategoryGui(player, ShopCategory.LIVESTOCK, 0);
-            case 13 -> openCategoryGui(player, ShopCategory.MINERAL, 0);
-            case 14 -> openCategoryGui(player, ShopCategory.LOOT, 0);
-            case 15 -> openCategoryGui(player, ShopCategory.BLOCK, 0);
-            case 22 -> {
+            case 10 -> openCategoryGui(player, ShopCategory.FARM, 0);
+            case 11 -> openCategoryGui(player, ShopCategory.LIVESTOCK, 0);
+            case 12 -> openCategoryGui(player, ShopCategory.MINERAL, 0);
+            case 19 -> openCategoryGui(player, ShopCategory.LOOT, 0);
+            case 20 -> openCategoryGui(player, ShopCategory.BLOCK, 0);
+            case 15 -> openStockGui(player);
+            case 24 -> {
                 ShopItem elytra = shopItems.get("elytra");
                 if (elytra != null) {
                     handleBuyItem(player, elytra, 1);
@@ -2010,26 +2347,36 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
                     openCategoryGui(player, ShopCategory.SPECIAL, 0);
                 }
             }
-            case 33 -> openStockGui(player);
-            case 40 -> player.closeInventory();
+            case 49 -> player.closeInventory();
             default -> {
                 return;
             }
         }
-        if (slot != 22 && slot != 40) {
+        if (slot != 24 && slot != 49) {
             player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.45f, 1.1f);
         }
     }
 
     private void handleCategoryClick(Player player, ShopGuiHolder holder, int slot, ClickType click) {
+        // 상단 카테고리 즉시 전환 탭 (슬롯 1~5)
+        if (slot >= 1 && slot <= MAIN_CATEGORIES.length) {
+            ShopCategory next = MAIN_CATEGORIES[slot - 1];
+            if (next != holder.category) {
+                openCategoryGui(player, next, 0);
+                player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.45f, 1.2f);
+            }
+            return;
+        }
+
         List<ShopItem> list = getItemsByCategory(holder.category);
-        int maxPage = Math.max(0, (list.size() - 1) / 45);
+        int perPage = CATEGORY_SHOWCASE_SLOTS.length;
+        int maxPage = Math.max(0, (list.size() - 1) / perPage);
 
         if (slot == 45 && holder.page > 0) {
             openCategoryGui(player, holder.category, holder.page - 1);
             return;
         }
-        if (slot == 48) {
+        if (slot == 47) {
             openMainHub(player);
             return;
         }
@@ -2042,11 +2389,19 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
             openCategoryGui(player, holder.category, holder.page + 1);
             return;
         }
-        if (slot >= 45) {
+
+        int pos = -1;
+        for (int i = 0; i < CATEGORY_SHOWCASE_SLOTS.length; i++) {
+            if (CATEGORY_SHOWCASE_SLOTS[i] == slot) {
+                pos = i;
+                break;
+            }
+        }
+        if (pos < 0) {
             return;
         }
 
-        int idx = holder.page * 45 + slot;
+        int idx = holder.page * perPage + pos;
         if (idx < 0 || idx >= list.size()) {
             return;
         }
@@ -2067,15 +2422,15 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
     }
 
     private void handleStockClick(Player player, ShopGuiHolder holder, int slot, ClickType click) {
-        if (slot == 36) {
+        if (slot == 45) {
             openMainHub(player);
             return;
         }
-        if (slot == 40) {
+        if (slot == 49) {
             player.closeInventory();
             return;
         }
-        if (slot == 44) {
+        if (slot == 53) {
             renderStockGui(holder, player);
             player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.5f, 1.3f);
             return;
@@ -2086,9 +2441,9 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
             List<StockEntry> kr = stockOrder.stream().filter(s -> s.region == StockRegion.KR).limit(5).toList();
             int i = slot - 11;
             if (i < kr.size()) target = kr.get(i);
-        } else if (slot >= 20 && slot <= 24) {
+        } else if (slot >= 29 && slot <= 33) {
             List<StockEntry> us = stockOrder.stream().filter(s -> s.region == StockRegion.US).limit(5).toList();
-            int i = slot - 20;
+            int i = slot - 29;
             if (i < us.size()) target = us.get(i);
         }
         if (target == null) {
@@ -2696,6 +3051,13 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
     }
 
     private void handleBuyStock(Player player, StockEntry stock, int requestedShares) {
+        String lockReason = getStockBuyLockReason();
+        if (lockReason != null) {
+            player.sendMessage(errorMsg(lockReason));
+            player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.7f, 1.0f);
+            return;
+        }
+
         UUID uuid = player.getUniqueId();
         StockHolding holding = getHolding(uuid, stock.key);
         int currentShares = holding != null ? holding.shares : 0;
@@ -3319,15 +3681,19 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
         final Map<ShopCategory, Double> categoryBonuses;
         final Map<String, Double> itemBonuses;
         final Map<StockTheme, Double> themeBonuses;
+        final Map<StockRegion, Double> regionBonuses;
         final Map<String, Double> stockBonuses;
         final double allStocksBonus;
+        final Set<String> seasons;
 
         NewsEvent(String key, String title, String headline, String rumor,
                   Map<ShopCategory, Double> categoryBonuses,
                   Map<String, Double> itemBonuses,
                   Map<StockTheme, Double> themeBonuses,
+                  Map<StockRegion, Double> regionBonuses,
                   Map<String, Double> stockBonuses,
-                  double allStocksBonus) {
+                  double allStocksBonus,
+                  Set<String> seasons) {
             this.key = key;
             this.title = title;
             this.headline = headline;
@@ -3335,8 +3701,10 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
             this.categoryBonuses = categoryBonuses;
             this.itemBonuses = itemBonuses;
             this.themeBonuses = themeBonuses;
+            this.regionBonuses = regionBonuses;
             this.stockBonuses = stockBonuses;
             this.allStocksBonus = allStocksBonus;
+            this.seasons = seasons;
         }
 
         double getItemBonus(ShopItem item) {
@@ -3346,6 +3714,7 @@ public final class StockShopPlugin extends JavaPlugin implements Listener, Comma
 
         double getStockBonus(StockEntry stock) {
             return allStocksBonus
+                    + regionBonuses.getOrDefault(stock.region, 0.0)
                     + themeBonuses.getOrDefault(stock.theme, 0.0)
                     + stockBonuses.getOrDefault(stock.key, 0.0);
         }

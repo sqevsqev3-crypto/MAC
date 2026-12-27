@@ -1,10 +1,10 @@
 name: StockShop
-version: '2.0.0'
+version: '2.1.0'
 main: com.example.stockshop.StockShopPlugin
 api-version: '26.3'
-description: 'StockShop v2 for Paper 26.3'
+description: 'StockShop v2.1 - redesigned UI, 28 news events, after-hours buy lock & balanced economy for Paper 26.3'
 authors: [ExampleAuthor]
-softdepend: [Vault, VaultUnlocked, Essentials]
+softdepend: [Vault, VaultUnlocked, Essentials, ServerLife]
 
 commands:
   shop:

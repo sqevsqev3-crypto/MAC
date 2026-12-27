@@ -1,4 +1,4 @@
-# StockShop v2 통합 설정 파일 (v5 최종 확정본 기준)
+# StockShop v2.1 통합 설정 파일 (저점보장 농사 · 균형 광물 · 주식 장마감/서킷브레이커 · 28종 뉴스)
 world-name: "world"
 
 economy:
@@ -11,26 +11,36 @@ currency:
 
 npc:
   allow-user-command: false
-  profession: "FARMER"
   display-name: "상점 주인"
-  subtitle: "우클릭으로 상점 열기"
+  subtitle: "우클릭으로 시세 상점 · 주식 열기"
+  skin-name: ""
+  skin-texture: ""
+  skin-signature: ""
 
 market:
-  mean-reversion-strength: 0.22
-  supply-demand-max-impact: 0.20
-  shop-volume-sensitivity: 120.0
-  stock-volume-sensitivity: 25.0
-  news-chance: 0.62
+  mean-reversion-strength: 0.24
+  supply-demand-max-impact: 0.14
+  shop-volume-sensitivity: 160.0
+  stock-volume-sensitivity: 120.0
+  news-chance: 0.68
   rumor-enabled: true
-  rumor-chance: 0.70
-  rumor-accuracy: 0.70
+  rumor-chance: 0.65
+  rumor-accuracy: 0.60
   history-length: 7
   broadcast-update: true
 
 stocks:
   enabled: true
-  sell-fee-rate: 0.01
-  max-shares-per-stock: 0
+  # 매도 거래세 2.5% (단타/자전거래 차익 억제)
+  sell-fee-rate: 0.025
+  # 종목당 최대 보유 수량 (자가 펌핑 및 무한 복리 차단)
+  max-shares-per-stock: 50
+  # 저녁 20:00 찌라시/장마감 ~ 다음날 06:00 개장 전까지 신규 매수 금지 (매도는 가능)
+  lock-buy-after-rumor: true
+  # 06:00 뉴스 발동 직후 서킷브레이커(신규 매수 금지) 지속 틱 (1200틱 = 현실 60초, 0이면 미사용)
+  lock-buy-after-news-ticks: 1200
+  # true로 바꾸면 뉴스가 발동한 날 하루 종일 신규 매수 금지 (매도는 가능)
+  lock-buy-entire-news-day: false
   list:
     # 한국 대장주 5종 (1/40 스케일)
     samsung:
@@ -39,45 +49,45 @@ stocks:
       name: "삼성전자"
       material: "COMPARATOR"
       base-price: 4600
-      min-price: 2300
-      max-price: 9200
-      volatility: 0.14
+      min-price: 2500
+      max-price: 8800
+      volatility: 0.13
     hyundai:
       region: "KR"
       theme: "MOBILITY"
       name: "현대차"
       material: "MINECART"
       base-price: 8200
-      min-price: 4100
-      max-price: 16400
-      volatility: 0.15
+      min-price: 4500
+      max-price: 15600
+      volatility: 0.14
     hanwha_aero:
       region: "KR"
       theme: "DEFENSE_ENERGY"
       name: "한화에어로스페이스"
       material: "CROSSBOW"
       base-price: 18600
-      min-price: 9300
-      max-price: 37200
-      volatility: 0.18
+      min-price: 10000
+      max-price: 35000
+      volatility: 0.16
     samsung_bio:
       region: "KR"
       theme: "BIO"
       name: "삼성바이오로직스"
       material: "BREWING_STAND"
       base-price: 36000
-      min-price: 18000
-      max-price: 72000
-      volatility: 0.13
+      min-price: 20000
+      max-price: 68000
+      volatility: 0.12
     kb_financial:
       region: "KR"
       theme: "FINANCE"
       name: "KB금융"
       material: "GOLD_BLOCK"
       base-price: 3500
-      min-price: 1750
-      max-price: 7000
-      volatility: 0.11
+      min-price: 2000
+      max-price: 6600
+      volatility: 0.10
     # 미국 대장주 5종 (1/40 스케일)
     nvidia:
       region: "US"
@@ -85,301 +95,307 @@ stocks:
       name: "엔비디아"
       material: "REPEATER"
       base-price: 4700
-      min-price: 2350
-      max-price: 9400
-      volatility: 0.19
+      min-price: 2500
+      max-price: 9200
+      volatility: 0.17
     tesla:
       region: "US"
       theme: "MOBILITY"
       name: "테슬라"
       material: "POWERED_RAIL"
       base-price: 13200
-      min-price: 6600
-      max-price: 26400
-      volatility: 0.21
+      min-price: 7200
+      max-price: 25000
+      volatility: 0.18
     eli_lilly:
       region: "US"
       theme: "BIO"
       name: "일라이 릴리"
       material: "GLISTERING_MELON_SLICE"
       base-price: 44300
-      min-price: 22150
-      max-price: 88600
-      volatility: 0.14
+      min-price: 24000
+      max-price: 84000
+      volatility: 0.13
     jpmorgan:
       region: "US"
       theme: "FINANCE"
       name: "JP모건 체이스"
       material: "IRON_BLOCK"
       base-price: 10300
-      min-price: 5150
-      max-price: 20600
-      volatility: 0.11
+      min-price: 5800
+      max-price: 19600
+      volatility: 0.10
     exxon_mobil:
       region: "US"
       theme: "DEFENSE_ENERGY"
       name: "엑슨모빌"
       material: "COAL_BLOCK"
       base-price: 5300
-      min-price: 2650
-      max-price: 10600
-      volatility: 0.13
+      min-price: 2900
+      max-price: 10000
+      volatility: 0.12
 
 items:
-  # A. 농사 (7종)
+  # ============================================================================
+  # A. 농사 (7종) — [저점 보장형] 낮은 변동폭(8~10%) + 높은 하한선 + 작물 간 수익 균형
+  # ============================================================================
   wheat:
     category: "FARM"
     material: "WHEAT"
     name: "밀"
-    base-buy: 60
-    base-sell: 20
-    min-buy: 30
-    max-buy: 110
-    volatility: 0.18
+    base-buy: 54
+    base-sell: 18
+    min-buy: 42
+    max-buy: 74
+    volatility: 0.08
     buy-only: false
   carrot:
     category: "FARM"
     material: "CARROT"
     name: "당근"
-    base-buy: 21
-    base-sell: 7
-    min-buy: 12
-    max-buy: 39
-    volatility: 0.18
+    base-buy: 18
+    base-sell: 6
+    min-buy: 14
+    max-buy: 26
+    volatility: 0.08
     buy-only: false
   potato:
     category: "FARM"
     material: "POTATO"
     name: "감자"
-    base-buy: 21
-    base-sell: 7
-    min-buy: 12
-    max-buy: 39
-    volatility: 0.18
+    base-buy: 18
+    base-sell: 6
+    min-buy: 14
+    max-buy: 26
+    volatility: 0.08
     buy-only: false
   sugar_cane:
     category: "FARM"
     material: "SUGAR_CANE"
     name: "사탕수수"
-    base-buy: 25
-    base-sell: 8
-    min-buy: 14
-    max-buy: 48
-    volatility: 0.20
+    base-buy: 21
+    base-sell: 7
+    min-buy: 16
+    max-buy: 30
+    volatility: 0.09
     buy-only: false
   pumpkin:
     category: "FARM"
     material: "PUMPKIN"
     name: "호박"
-    base-buy: 55
-    base-sell: 18
-    min-buy: 28
-    max-buy: 100
-    volatility: 0.19
+    base-buy: 48
+    base-sell: 16
+    min-buy: 36
+    max-buy: 68
+    volatility: 0.09
     buy-only: false
   melon_slice:
     category: "FARM"
     material: "MELON_SLICE"
     name: "수박 조각"
-    base-buy: 12
-    base-sell: 4
-    min-buy: 6
-    max-buy: 24
-    volatility: 0.20
+    base-buy: 9
+    base-sell: 3
+    min-buy: 7
+    max-buy: 14
+    volatility: 0.09
     buy-only: false
   honeycomb:
     category: "FARM"
     material: "HONEYCOMB"
     name: "벌집 조각"
-    base-buy: 450
-    base-sell: 150
-    min-buy: 240
-    max-buy: 850
-    volatility: 0.22
+    base-buy: 420
+    base-sell: 140
+    min-buy: 320
+    max-buy: 580
+    volatility: 0.10
     buy-only: false
 
-  # B. 축산 / 동물 농장 (10종)
+  # ============================================================================
+  # B. 축산 / 목장 (10종) — [안정 부업형] 목장 교환소와 시너지 · 중간 변동폭
+  # ============================================================================
   egg:
     category: "LIVESTOCK"
     material: "EGG"
     name: "달걀"
-    base-buy: 30
-    base-sell: 10
-    min-buy: 15
-    max-buy: 55
-    volatility: 0.18
+    base-buy: 27
+    base-sell: 9
+    min-buy: 18
+    max-buy: 42
+    volatility: 0.13
     buy-only: false
   feather:
     category: "LIVESTOCK"
     material: "FEATHER"
     name: "깃털"
-    base-buy: 60
-    base-sell: 20
-    min-buy: 30
-    max-buy: 110
-    volatility: 0.18
+    base-buy: 54
+    base-sell: 18
+    min-buy: 36
+    max-buy: 84
+    volatility: 0.13
     buy-only: false
   chicken:
     category: "LIVESTOCK"
     material: "CHICKEN"
     name: "생 닭고기"
-    base-buy: 90
-    base-sell: 30
-    min-buy: 45
-    max-buy: 165
-    volatility: 0.17
+    base-buy: 84
+    base-sell: 28
+    min-buy: 56
+    max-buy: 130
+    volatility: 0.13
     buy-only: false
   porkchop:
     category: "LIVESTOCK"
     material: "PORKCHOP"
     name: "생 돼지고기"
-    base-buy: 105
-    base-sell: 35
-    min-buy: 55
-    max-buy: 195
-    volatility: 0.17
+    base-buy: 102
+    base-sell: 34
+    min-buy: 68
+    max-buy: 158
+    volatility: 0.13
     buy-only: false
   beef:
     category: "LIVESTOCK"
     material: "BEEF"
     name: "생 소고기"
-    base-buy: 135
-    base-sell: 45
-    min-buy: 70
-    max-buy: 250
-    volatility: 0.17
+    base-buy: 126
+    base-sell: 42
+    min-buy: 84
+    max-buy: 195
+    volatility: 0.13
     buy-only: false
   mutton:
     category: "LIVESTOCK"
     material: "MUTTON"
     name: "생 양고기"
-    base-buy: 120
-    base-sell: 40
-    min-buy: 60
-    max-buy: 220
-    volatility: 0.17
+    base-buy: 114
+    base-sell: 38
+    min-buy: 76
+    max-buy: 175
+    volatility: 0.13
     buy-only: false
   white_wool:
     category: "LIVESTOCK"
     material: "WHITE_WOOL"
     name: "양털 (흰색)"
-    base-buy: 75
-    base-sell: 25
-    min-buy: 40
-    max-buy: 140
-    volatility: 0.19
+    base-buy: 69
+    base-sell: 23
+    min-buy: 46
+    max-buy: 110
+    volatility: 0.14
     buy-only: false
   leather:
     category: "LIVESTOCK"
     material: "LEATHER"
     name: "가죽"
-    base-buy: 180
-    base-sell: 60
-    min-buy: 90
-    max-buy: 330
-    volatility: 0.20
+    base-buy: 174
+    base-sell: 58
+    min-buy: 115
+    max-buy: 270
+    volatility: 0.14
     buy-only: false
   rabbit:
     category: "LIVESTOCK"
     material: "RABBIT"
     name: "생 토끼고기"
-    base-buy: 210
-    base-sell: 70
-    min-buy: 110
-    max-buy: 380
-    volatility: 0.21
+    base-buy: 204
+    base-sell: 68
+    min-buy: 135
+    max-buy: 315
+    volatility: 0.15
     buy-only: false
   rabbit_foot:
     category: "LIVESTOCK"
     material: "RABBIT_FOOT"
     name: "토끼 발"
-    base-buy: 3000
-    base-sell: 1000
-    min-buy: 1500
-    max-buy: 5500
-    volatility: 0.24
+    base-buy: 2850
+    base-sell: 950
+    min-buy: 1850
+    max-buy: 4500
+    volatility: 0.18
     buy-only: false
 
-  # C. 광물 (9종)
+  # ============================================================================
+  # C. 광물 (9종) — [균형 성장형] 특정 광물(철·레드스톤 등) 독주 방지
+  # ============================================================================
   copper_ingot:
     category: "MINERAL"
     material: "COPPER_INGOT"
     name: "구리 주괴"
-    base-buy: 70
-    base-sell: 21
-    min-buy: 35
-    max-buy: 130
-    volatility: 0.19
+    base-buy: 68
+    base-sell: 22
+    min-buy: 40
+    max-buy: 112
+    volatility: 0.15
     buy-only: false
   coal:
     category: "MINERAL"
     material: "COAL"
     name: "석탄"
-    base-buy: 75
+    base-buy: 72
     base-sell: 24
-    min-buy: 38
-    max-buy: 140
-    volatility: 0.17
+    min-buy: 44
+    max-buy: 118
+    volatility: 0.14
     buy-only: false
   redstone:
     category: "MINERAL"
     material: "REDSTONE"
     name: "레드스톤"
-    base-buy: 80
-    base-sell: 27
+    base-buy: 68
+    base-sell: 22
     min-buy: 40
-    max-buy: 150
-    volatility: 0.21
+    max-buy: 115
+    volatility: 0.16
     buy-only: false
   lapis_lazuli:
     category: "MINERAL"
     material: "LAPIS_LAZULI"
     name: "청금석"
-    base-buy: 90
-    base-sell: 30
+    base-buy: 76
+    base-sell: 25
     min-buy: 45
-    max-buy: 165
-    volatility: 0.20
+    max-buy: 128
+    volatility: 0.16
     buy-only: false
   iron_ingot:
     category: "MINERAL"
     material: "IRON_INGOT"
     name: "철 주괴"
-    base-buy: 220
-    base-sell: 72
-    min-buy: 110
-    max-buy: 400
-    volatility: 0.18
+    base-buy: 210
+    base-sell: 70
+    min-buy: 128
+    max-buy: 345
+    volatility: 0.15
     buy-only: false
   gold_ingot:
     category: "MINERAL"
     material: "GOLD_INGOT"
     name: "금 주괴"
-    base-buy: 450
-    base-sell: 150
-    min-buy: 230
-    max-buy: 820
-    volatility: 0.19
+    base-buy: 435
+    base-sell: 145
+    min-buy: 265
+    max-buy: 710
+    volatility: 0.16
     buy-only: false
   diamond:
     category: "MINERAL"
     material: "DIAMOND"
     name: "다이아몬드"
-    base-buy: 2700
-    base-sell: 900
-    min-buy: 1400
-    max-buy: 5000
-    volatility: 0.20
+    base-buy: 2640
+    base-sell: 880
+    min-buy: 1620
+    max-buy: 4300
+    volatility: 0.16
     buy-only: false
   netherite_ingot:
     category: "MINERAL"
     material: "NETHERITE_INGOT"
     name: "네더라이트 주괴"
-    base-buy: 30000
-    base-sell: 9000
-    min-buy: 16000
-    max-buy: 54000
-    volatility: 0.18
+    base-buy: 26400
+    base-sell: 8800
+    min-buy: 16800
+    max-buy: 44000
+    volatility: 0.15
     buy-only: false
   emerald:
     category: "MINERAL"
@@ -387,133 +403,137 @@ items:
     name: "에메랄드"
     base-buy: 1200
     base-sell: 0
-    min-buy: 650
-    max-buy: 2200
-    volatility: 0.19
+    min-buy: 750
+    max-buy: 1950
+    volatility: 0.15
     buy-only: true
 
-  # D. 전리품 (11종)
+  # ============================================================================
+  # D. 전리품 (11종) — [모험 보상형] 위험 지대 사냥 메리트 유지
+  # ============================================================================
   rotten_flesh:
     category: "LOOT"
     material: "ROTTEN_FLESH"
     name: "썩은 살점"
-    base-buy: 60
-    base-sell: 20
-    min-buy: 30
-    max-buy: 110
-    volatility: 0.18
+    base-buy: 54
+    base-sell: 18
+    min-buy: 32
+    max-buy: 92
+    volatility: 0.15
     buy-only: false
   string:
     category: "LOOT"
     material: "STRING"
     name: "실"
-    base-buy: 105
-    base-sell: 35
-    min-buy: 55
-    max-buy: 195
-    volatility: 0.18
+    base-buy: 96
+    base-sell: 32
+    min-buy: 58
+    max-buy: 160
+    volatility: 0.15
     buy-only: false
   bone:
     category: "LOOT"
     material: "BONE"
     name: "뼈"
-    base-buy: 120
-    base-sell: 40
-    min-buy: 60
-    max-buy: 220
-    volatility: 0.18
+    base-buy: 114
+    base-sell: 38
+    min-buy: 68
+    max-buy: 190
+    volatility: 0.15
     buy-only: false
   gunpowder:
     category: "LOOT"
     material: "GUNPOWDER"
     name: "화약"
-    base-buy: 450
-    base-sell: 150
-    min-buy: 230
-    max-buy: 850
-    volatility: 0.22
+    base-buy: 420
+    base-sell: 140
+    min-buy: 250
+    max-buy: 700
+    volatility: 0.18
     buy-only: false
   slime_ball:
     category: "LOOT"
     material: "SLIME_BALL"
     name: "슬라임볼"
-    base-buy: 600
-    base-sell: 200
-    min-buy: 300
-    max-buy: 1100
-    volatility: 0.21
+    base-buy: 570
+    base-sell: 190
+    min-buy: 340
+    max-buy: 940
+    volatility: 0.17
     buy-only: false
   ender_pearl:
     category: "LOOT"
     material: "ENDER_PEARL"
     name: "엔더 진주"
-    base-buy: 1200
-    base-sell: 400
-    min-buy: 600
-    max-buy: 2200
-    volatility: 0.23
+    base-buy: 1140
+    base-sell: 380
+    min-buy: 680
+    max-buy: 1900
+    volatility: 0.18
     buy-only: false
   phantom_membrane:
     category: "LOOT"
     material: "PHANTOM_MEMBRANE"
     name: "팬텀 막"
-    base-buy: 1500
-    base-sell: 500
-    min-buy: 750
-    max-buy: 2750
-    volatility: 0.24
+    base-buy: 1440
+    base-sell: 480
+    min-buy: 860
+    max-buy: 2400
+    volatility: 0.19
     buy-only: false
   blaze_rod:
     category: "LOOT"
     material: "BLAZE_ROD"
     name: "블레이즈 막대"
-    base-buy: 1800
-    base-sell: 600
-    min-buy: 900
-    max-buy: 3300
-    volatility: 0.23
+    base-buy: 1740
+    base-sell: 580
+    min-buy: 1040
+    max-buy: 2900
+    volatility: 0.18
     buy-only: false
   breeze_rod:
     category: "LOOT"
     material: "BREEZE_ROD"
     name: "브리즈 막대"
-    base-buy: 2500
-    base-sell: 850
-    min-buy: 1300
-    max-buy: 4600
-    volatility: 0.24
+    base-buy: 2400
+    base-sell: 800
+    min-buy: 1450
+    max-buy: 4000
+    volatility: 0.19
     buy-only: false
   ghast_tear:
     category: "LOOT"
     material: "GHAST_TEAR"
     name: "가스트 눈물"
-    base-buy: 5400
-    base-sell: 1800
-    min-buy: 2700
-    max-buy: 9800
-    volatility: 0.24
+    base-buy: 5100
+    base-sell: 1700
+    min-buy: 3000
+    max-buy: 8600
+    volatility: 0.19
     buy-only: false
   shulker_shell:
     category: "LOOT"
     material: "SHULKER_SHELL"
     name: "셜커 껍데기"
-    base-buy: 9600
-    base-sell: 3200
-    min-buy: 5000
-    max-buy: 17500
-    volatility: 0.22
+    base-buy: 9300
+    base-sell: 3100
+    min-buy: 5600
+    max-buy: 15800
+    volatility: 0.18
     buy-only: false
 
-  # E. 블럭 (6종)
+  # ============================================================================
+  # E. 블럭 (6종) — [건축 자재형]
+  # ============================================================================
   cobblestone:
     category: "BLOCK"
     material: "COBBLESTONE"
     name: "조약돌"
     base-buy: 8
     base-sell: 2
-    min-buy: 4
-    max-buy: 16
-    volatility: 0.16
+    min-buy: 5
+    max-buy: 14
+    volatility: 0.12
     buy-only: false
   dirt:
     category: "BLOCK"
@@ -521,9 +541,9 @@ items:
     name: "흙"
     base-buy: 10
     base-sell: 3
-    min-buy: 5
-    max-buy: 20
-    volatility: 0.16
+    min-buy: 6
+    max-buy: 17
+    volatility: 0.12
     buy-only: false
   sand:
     category: "BLOCK"
@@ -531,104 +551,110 @@ items:
     name: "모래"
     base-buy: 15
     base-sell: 5
-    min-buy: 8
-    max-buy: 30
-    volatility: 0.17
+    min-buy: 9
+    max-buy: 25
+    volatility: 0.13
     buy-only: false
   glass:
     category: "BLOCK"
     material: "GLASS"
     name: "유리"
-    base-buy: 25
+    base-buy: 24
     base-sell: 8
-    min-buy: 12
-    max-buy: 48
-    volatility: 0.18
+    min-buy: 15
+    max-buy: 40
+    volatility: 0.14
     buy-only: false
   oak_log:
     category: "BLOCK"
     material: "OAK_LOG"
     name: "참나무 원목"
-    base-buy: 35
+    base-buy: 33
     base-sell: 10
-    min-buy: 18
-    max-buy: 65
-    volatility: 0.17
+    min-buy: 20
+    max-buy: 56
+    volatility: 0.13
     buy-only: false
   obsidian:
     category: "BLOCK"
     material: "OBSIDIAN"
     name: "흑요석"
-    base-buy: 350
-    base-sell: 108
-    min-buy: 180
-    max-buy: 640
-    volatility: 0.20
+    base-buy: 330
+    base-sell: 105
+    min-buy: 200
+    max-buy: 560
+    volatility: 0.16
     buy-only: false
 
+  # ============================================================================
   # F. 특별 진열 (구매 전용)
+  # ============================================================================
   elytra:
     category: "SPECIAL"
     material: "ELYTRA"
     name: "겉날개"
     base-buy: 350000
     base-sell: 0
-    min-buy: 250000
-    max-buy: 500000
-    volatility: 0.16
+    min-buy: 260000
+    max-buy: 480000
+    volatility: 0.14
     buy-only: true
 
+# ==============================================================================
+# 시장 뉴스 28종 (호재 / 악재 / 섹터 교차 / 한·미 지역 이슈 / 실물 연동)
+# ==============================================================================
 news:
+  # --- 기존 14종 (폭 밸런스 정교화) ---
   oil_conflict:
     title: "국제 분쟁 · 유가 급등"
     headline: "분쟁 격화로 유가 급등! 방산·에너지주 및 화약·철·흑요석 초강세!"
-    rumor: "내일 아침 방산·에너지 관련 뉴스가 터질 거라는 소문이 돕니다..."
+    rumor: "내일 아침 방산·에너지 쪽에서 대형 속보가 터질 거라는 소문이 돕니다..."
     stock-themes:
-      DEFENSE_ENERGY: 0.22
+      DEFENSE_ENERGY: 0.19
     items:
-      gunpowder: 0.25
-      iron_ingot: 0.20
-      obsidian: 0.20
+      gunpowder: 0.20
+      iron_ingot: 0.16
+      obsidian: 0.16
   ai_chip_boom:
     title: "AI 반도체 슈퍼사이클"
     headline: "AI 데이터센터 투자 폭증! 한·미 반도체주 및 레드스톤·구리·유리 급등!"
-    rumor: "반도체 업계에 대형 수주 발표가 임박했다는 찌라시가 돌고 있습니다..."
+    rumor: "반도체 업계에 초대형 수주 발표가 임박했다는 찌라시가 돌고 있습니다..."
     stock-themes:
-      SEMICONDUCTOR: 0.24
+      SEMICONDUCTOR: 0.20
     items:
-      redstone: 0.20
-      copper_ingot: 0.18
-      glass: 0.16
+      redstone: 0.18
+      copper_ingot: 0.15
+      glass: 0.14
   ev_battery_rally:
     title: "전기차 · 모빌리티 붐"
     headline: "차세대 전기차 수요 폭발! 모빌리티주 및 구리·청금석·철 강세!"
     rumor: "자동차 시장에서 깜짝 신차 호재가 나올 수 있다는 얘기가 들립니다..."
     stock-themes:
-      MOBILITY: 0.21
+      MOBILITY: 0.18
     items:
-      copper_ingot: 0.18
-      lapis_lazuli: 0.18
-      iron_ingot: 0.15
+      copper_ingot: 0.15
+      lapis_lazuli: 0.15
+      iron_ingot: 0.13
   bio_breakthrough:
     title: "신약 임상 대성공"
     headline: "글로벌 신약 승인! 바이오주 및 가스트 눈물·토끼 발·벌집 조각 급등!"
     rumor: "바이오 학회에서 놀라운 임상 결과가 나온다는 소문이 있습니다..."
     stock-themes:
-      BIO: 0.22
+      BIO: 0.19
     items:
-      ghast_tear: 0.22
-      rabbit_foot: 0.20
-      honeycomb: 0.20
+      ghast_tear: 0.18
+      rabbit_foot: 0.17
+      honeycomb: 0.15
   rate_cut:
     title: "금리 인하 · 유동성 폭발"
     headline: "기준금리 깜짝 인하! 금융주 및 금·다이아·네더라이트 동반 랠리!"
     rumor: "중앙은행이 큰 결정을 내릴 거라는 시장 분위기가 감지됩니다..."
     stock-themes:
-      FINANCE: 0.18
+      FINANCE: 0.16
     items:
-      gold_ingot: 0.18
-      diamond: 0.15
-      netherite_ingot: 0.14
+      gold_ingot: 0.15
+      diamond: 0.13
+      netherite_ingot: 0.12
   rate_hike:
     title: "긴축 쇼크 · 증시 조정"
     headline: "예상 밖 긴축 발표! 한·미 증시 전반에 차가운 조정 바람이 붑니다."
@@ -636,53 +662,222 @@ news:
     all-stocks: -0.14
   bumper_harvest:
     title: "전국 대풍작"
-    headline: "황금 들녘 대풍작! 농사 품목 공급 과잉으로 시세가 하락했습니다."
-    rumor: "올해 작황이 지나치게 좋아 농산물 가격이 출렁일 것 같습니다..."
+    headline: "황금 들녘 대풍작! 농산물 공급이 넉넉해지며 시세가 소폭 안정됐습니다."
+    rumor: "올해 작황이 지나치게 좋아 농산물 가격이 약간 출렁일 것 같습니다..."
+    seasons: ["SPRING", "AUTUMN"]
     item-categories:
-      FARM: -0.20
+      FARM: -0.11
   drought:
     title: "가뭄 · 흉작 주의보"
     headline: "가뭄 확산으로 농산물 품귀! 농사 품목 전 종목이 강세를 보입니다."
     rumor: "내일 아침 농산물 시세가 심상치 않다는 얘기가 퍼지고 있습니다..."
+    seasons: ["SUMMER"]
     item-categories:
-      FARM: 0.25
+      FARM: 0.16
   livestock_boom:
-    title: "바비큐 축제 개막"
+    title: "마을 바비큐 대축제"
     headline: "마을 대축제 개막! 축산·육류·달걀 품목 수요가 폭증합니다!"
     rumor: "곧 큰 마을 축제가 열려 식재료 값이 뛸 거라는 소문이 돕니다..."
     item-categories:
-      LIVESTOCK: 0.24
+      LIVESTOCK: 0.18
   egg_oversupply:
-    title: "축산 과잉 생산"
+    title: "축산 과잉 출하"
     headline: "출하 물량이 몰리며 축산 품목이 일시적으로 약세를 보이고 있습니다."
     rumor: "축산 시장에 물량이 쏟아질 조짐이 보입니다..."
     item-categories:
-      LIVESTOCK: -0.18
+      LIVESTOCK: -0.14
   building_boom:
     title: "신도시 건축 붐"
     headline: "대규모 건축 착공! 블럭 전 품목 매입가가 일제히 뛰어오릅니다!"
     rumor: "건축 길드가 자재를 대량으로 매입한다는 소문이 들립니다..."
     item-categories:
-      BLOCK: 0.22
+      BLOCK: 0.18
   nether_expedition:
     title: "네더 · 엔드 원정 열풍"
     headline: "원정대 장비 수요 폭발! 엔더 진주·블레이즈·브리즈·가스트·셜커 급등!"
     rumor: "내일 위험 지역 탐험 보상이 크게 오를 것 같다는 찌라시입니다..."
     items:
-      ender_pearl: 0.24
-      blaze_rod: 0.25
-      breeze_rod: 0.25
-      ghast_tear: 0.24
-      shulker_shell: 0.22
+      ender_pearl: 0.18
+      blaze_rod: 0.20
+      breeze_rod: 0.20
+      ghast_tear: 0.18
+      shulker_shell: 0.17
   new_vein:
     title: "대형 광맥 발견"
     headline: "신규 광산 개방! 광물 공급이 늘며 일시적으로 시세가 내렸습니다."
     rumor: "새 광산이 발견돼 광물 값이 흔들릴 수 있다는 소문입니다..."
     item-categories:
-      MINERAL: -0.16
+      MINERAL: -0.14
   elytra_flash_sale:
     title: "겉날개 반짝 특가"
     headline: "희귀 겉날개 특가 입고! 오늘 하루 특별 할인가에 만나보세요!"
     rumor: "상점 주인이 귀한 물건을 할인해서 푼다는 은밀한 소문이 돕니다..."
     items:
-      elytra: -0.22
+      elytra: -0.20
+
+  # --- 신규 14종 (다양성 대폭 확장: 악재·교차·한/미 지역·개별 어닝·생활 연동) ---
+  chip_oversupply:
+    title: "반도체 재고 과잉 경보"
+    headline: "메모리 재고 누적으로 한·미 반도체주 동반 하락! 레드스톤도 약세!"
+    rumor: "반도체 창고에 재고가 쌓이고 있다는 불길한 소문이 돕니다..."
+    stock-themes:
+      SEMICONDUCTOR: -0.17
+    items:
+      redstone: -0.14
+  bigtech_earnings:
+    title: "빅테크 어닝 서프라이즈"
+    headline: "삼성전자·엔비디아 역대급 실적 발표! 기술주 투심이 뜨겁게 타오릅니다!"
+    rumor: "내일 실적 시즌에서 깜짝 어닝 서프라이즈가 터질 수도 있다는 소문입니다..."
+    stocks:
+      samsung: 0.18
+      nvidia: 0.21
+    items:
+      glass: 0.12
+  ev_recall_shock:
+    title: "글로벌 전기차 대규모 리콜"
+    headline: "배터리 결함 이슈로 모빌리티주 급락! 철·구리 수요도 위축됐습니다."
+    rumor: "자동차 업계에서 리콜 공시가 임박했다는 뒷소문이 돌고 있습니다..."
+    stock-themes:
+      MOBILITY: -0.18
+    items:
+      copper_ingot: -0.12
+      iron_ingot: -0.10
+  ceasefire_peace:
+    title: "국제 휴전 협상 타결"
+    headline: "지정학 긴장 완화! 방산·에너지주는 조정받지만 금융·건축주는 반등합니다!"
+    rumor: "분쟁 지역에서 전격적인 평화 합의가 다가온다는 소식이 들립니다..."
+    stock-themes:
+      DEFENSE_ENERGY: -0.16
+      FINANCE: 0.12
+    item-categories:
+      BLOCK: 0.12
+    items:
+      gunpowder: -0.16
+  bio_clinical_hold:
+    title: "신약 임상 일시 보류"
+    headline: "규제 당국의 추가 자료 요청으로 바이오주가 급락했습니다."
+    rumor: "바이오 신약 심사 일정이 밀릴 수 있다는 찌라시가 돌고 있습니다..."
+    stock-themes:
+      BIO: -0.18
+    items:
+      ghast_tear: -0.13
+  us_tariff_shock:
+    title: "미국 관세 장벽 쇼크"
+    headline: "수출 관세 발표로 한국 증시 약세, 미국 내수·에너지주는 강세 전환!"
+    rumor: "바다 건너에서 무역 관세 정책이 발표될 조짐이 보입니다..."
+    stock-regions:
+      KR: -0.13
+      US: 0.11
+  kr_foreign_inflow:
+    title: "외국인 한국 증시 대규모 순매수"
+    headline: "원화 강세와 저평가 매력 부각! 한국 대장주 5종이 일제히 급등합니다!"
+    rumor: "글로벌 큰손들이 한국 시장을 눈여겨보고 있다는 소문이 돕니다..."
+    stock-regions:
+      KR: 0.16
+  wallstreet_rally:
+    title: "월스트리트 랠리 · 사상 최고치"
+    headline: "미국 경기 연착륙 기대감! 미국 대장주 전 종목이 강하게 상승합니다!"
+    rumor: "미국 증시가 밤새 크게 들썩일 것 같다는 월가 소문입니다..."
+    stock-regions:
+      US: 0.15
+  deep_mining_boom:
+    title: "심층 광산 대탐험 붐"
+    headline: "대장간 강화 열풍으로 다이아몬드·네더라이트·흑요석 매입가가 급등합니다!"
+    rumor: "모험가 길드에서 고등급 광물을 대거 사들인다는 얘기가 들립니다..."
+    items:
+      diamond: 0.18
+      netherite_ingot: 0.16
+      obsidian: 0.16
+      coal: 0.12
+  bee_bloom:
+    title: "꽃밭 만개 · 꿀벌 대번식"
+    headline: "들판에 꽃이 만개해 벌집 공급이 늘고 밀·참나무 거래도 활기를 띱니다!"
+    rumor: "마을 양봉장이 사상 최대 수확을 앞뒀다는 소문입니다..."
+    seasons: ["SPRING", "SUMMER"]
+    items:
+      honeycomb: -0.14
+      wheat: 0.10
+      oak_log: 0.12
+  lean_catch_season:
+    title: "연안 흉어 · 식재료 대체 수요"
+    headline: "어획량 감소로 육류·농산물 대체 수요가 몰리며 동반 강세를 보입니다!"
+    rumor: "바다 조황이 안 좋아 내일 식재료 값이 들썩일 거라는 소문이 돕니다..."
+    item-categories:
+      FARM: 0.11
+      LIVESTOCK: 0.13
+  monster_surge:
+    title: "붉은 달 · 몬스터 대습격 경보"
+    headline: "야간 몬스터 출몰 급증! 현상금 상향으로 전리품 전 품목 매입가가 상승합니다!"
+    rumor: "오늘 밤 하늘이 유난히 붉어 몬스터 현상금이 오를 것 같습니다..."
+    item-categories:
+      LOOT: 0.18
+    stock-themes:
+      DEFENSE_ENERGY: 0.08
+  village_peace_day:
+    title: "마을 평화의 날 축제"
+    headline: "평화로운 분위기에 몬스터 전리품 수요는 줄고 건축·생활 자재가 강세입니다!"
+    rumor: "마을에 큰 평화 축제가 열려 상점 수요가 바뀔 거라는 소문입니다..."
+    item-categories:
+      LOOT: -0.14
+      BLOCK: 0.14
+      FARM: 0.09
+  bank_dividend_boom:
+    title: "금융권 역대급 배당 발표"
+    headline: "KB금융·JP모건 대규모 주주환원 발표! 금융주와 금·에메랄드 강세!"
+    rumor: "대형 은행들이 깜짝 배당을 준비 중이라는 소문이 퍼지고 있습니다..."
+    stock-themes:
+      FINANCE: 0.18
+    items:
+      gold_ingot: 0.14
+      emerald: 0.12
+
+  # --- 사계절 전용 대표 뉴스 4종 (ServerLife 계절 PDC 자동 연계!) ---
+  spring_blossom_festival:
+    title: "벚꽃 만개 · 봄꽃 대축제"
+    headline: "화사한 봄 축제 개막! 벌집·농산물·건축 자재와 바이오주가 활짝 핍니다!"
+    rumor: "마을 광장에 대규모 봄꽃 축제가 열린다는 소식이 전해집니다..."
+    seasons: ["SPRING"]
+    stock-themes:
+      BIO: 0.12
+    item-categories:
+      FARM: 0.12
+      BLOCK: 0.14
+    items:
+      honeycomb: 0.18
+  summer_heatwave_power:
+    title: "기록적 폭염 · 전력 대란"
+    headline: "불볕더위로 냉방 전력 급증! 에너지·반도체주와 수박·구리·레드스톤 급등!"
+    rumor: "내일 역대급 폭염 특보로 전력 수요가 치솟을 거라는 기상청 소문입니다..."
+    seasons: ["SUMMER"]
+    stock-themes:
+      DEFENSE_ENERGY: 0.16
+      SEMICONDUCTOR: 0.12
+    items:
+      melon_slice: 0.22
+      copper_ingot: 0.16
+      redstone: 0.15
+  autumn_harvest_thanksgiving:
+    title: "황금빛 가을 · 추수 감사제"
+    headline: "풍요로운 가을 대축제! 육류·금융·건축 자재 수요가 크게 늘어납니다!"
+    rumor: "마을 전체가 추수 감사제를 준비하며 장터가 북적거린다는 소문입니다..."
+    seasons: ["AUTUMN"]
+    stock-themes:
+      FINANCE: 0.14
+      MOBILITY: 0.10
+    item-categories:
+      LIVESTOCK: 0.16
+      BLOCK: 0.12
+    items:
+      pumpkin: 0.18
+  winter_coldwave_energy:
+    title: "역대급 한파 · 난방 에너지 대란"
+    headline: "맹추위 엄습! 방산·에너지주와 석탄·양털·가죽·블레이즈 막대가 폭등합니다!"
+    rumor: "기상청에서 강력한 겨울 한파가 닥칠 거라는 비공식 경고가 돌고 있습니다..."
+    seasons: ["WINTER"]
+    stock-themes:
+      DEFENSE_ENERGY: 0.19
+    items:
+      coal: 0.24
+      white_wool: 0.22
+      leather: 0.20
+      blaze_rod: 0.22
